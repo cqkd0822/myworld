@@ -178,3 +178,6 @@ INSERT OR REPLACE INTO meta VALUES ('seeded_at', '2026-10-12T01:58:21.843Z');
 
 INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G6539','深圳北站','香港西九龙站','2025-08-24','退票（原误记为成行 4车13D号，2026-10 更正）');
 INSERT INTO flights VALUES (101,'2026-11-26','中国国航','CA1713','杭州萧山T4','北京首都T3','空客320-271(N)','B32FG','13:00','15:25','14:57','经济舱(K)','32K',950,-28,'');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (61,'2026-11-28','G1655','杭州东站','武夷山北站','15车06F号','二等座 ¥205.5（9.2 折）','15:28','18:06');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (62,'2026-11-29','G1662','武夷山北站','杭州东站','13车07F号','二等座 ¥224.5','16:30','18:50');
+INSERT INTO flights VALUES (102,'2026-11-28','海南航空','HU7477','北京首都T2','杭州萧山T3','空客330-343(X)','B32NN','12:10','14:25','14:06','经济舱(A)','48D',760,-19,'');

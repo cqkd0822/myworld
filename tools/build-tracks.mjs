@@ -892,6 +892,17 @@ const MANIFEST = [
     toleranceM: 4,
     eleThresholdM: 2,
   },
+  {
+    id: '2026-11-29-dawuyi-35k',
+    file: '2026-11-29-dawuyi-35k.gpx',
+    name: '大武夷超级山径赛35k',
+    date: '2026-11-29',
+    region: '福建 · 武夷山',
+    kind: 'race',
+    color: '#fb923c',
+    toleranceM: 4,
+    eleThresholdM: 2,
+  },
 ];
 
 /* ------------------------------------------------------------------ */
