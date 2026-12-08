@@ -181,3 +181,8 @@ INSERT INTO flights VALUES (101,'2026-11-26','中国国航','CA1713','杭州萧�
 INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (61,'2026-11-28','G1655','杭州东站','武夷山北站','15车06F号','二等座 ¥205.5（9.2 折）','15:28','18:06');
 INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (62,'2026-11-29','G1662','武夷山北站','杭州东站','13车07F号','二等座 ¥224.5','16:30','18:50');
 INSERT INTO flights VALUES (102,'2026-11-28','海南航空','HU7477','北京首都T2','杭州萧山T3','空客330-343(X)','B32NN','12:10','14:25','14:06','经济舱(A)','48D',760,-19,'');
+
+-- 2026-12 天津往返，源：航旅纵横行程详情截图；delay = ata - sta（GS7852 -37 / GS7851 +33）。
+-- 线上 D1 对应 migrations/007_flights_2026-12-tianjin.sql。
+INSERT INTO flights VALUES (103,'2026-12-04','天津航空','GS7852','杭州萧山T3','天津滨海T2','空客320-271(N)','B32DA','21:15','23:25','22:48','经济舱(B)','57B',339,-37,'');
+INSERT INTO flights VALUES (104,'2026-12-06','天津航空','GS7851','天津滨海T2','杭州萧山T3','空客321-231(SL)','B8389','18:00','20:00','20:33','经济舱(A)','52H',589,33,'');
