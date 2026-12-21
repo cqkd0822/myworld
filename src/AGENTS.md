@@ -4,7 +4,7 @@
 
 成员表
 
-worker.js: Worker 入口，路由静态资产、D1 API 和 R2 GPX。
+worker.js: Worker 入口，路由静态资产、D1 API（含大事记读写）和 R2 GPX。
 geo.mjs: GPX 解析、几何统计、抽稀与输出。
 raw.js: 原始轨迹点的紧凑编码与解码。
 

@@ -44,6 +44,7 @@
   let rails = [];
   let voided = [];
   let tracks = [];
+  let chronicles = [];
   /** 'ok' | 'stale'(SW 缓存或断网回落) | 'failed'(拉取失败且无缓存) */
   let dataState = 'ok';
   let lastFetchAt = 0;
@@ -61,6 +62,7 @@
     tracks = (M.tracks || [])
       .slice()
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    chronicles = (M.chronicles || []).slice();
     overview = U.computeOverview(flights, rails, tracks);
     flightYears = [...overview.flightsByYear.keys()].sort((a, b) => b - a);
     railYears = [...overview.railsByYear.keys()].sort((a, b) => b - a);
@@ -100,17 +102,20 @@
         ? { signal: AbortSignal.timeout(4000) }
         : {};
     try {
-      const [f, r, v, t] = await Promise.all([
+      const [f, r, v, t, c] = await Promise.all([
         fetch('/api/flights', opt),
         fetch('/api/rail', opt),
         fetch('/api/rail-voided', opt),
         fetch('/api/tracks', opt),
+        // 大事记是后加接口：旧缓存/未迁移环境可能 404，不能拖垮整站加载
+        fetch('/api/chronicles', opt).catch(() => null),
       ]);
       if (!f.ok || !r.ok || !v.ok || !t.ok) return false;
       M.flights = await f.json();
       M.rail = await r.json();
       M.railVoided = await v.json();
       M.tracks = await t.json();
+      M.chronicles = c && c.ok ? await c.json() : [];
       dataState = 'ok';
       lastFetchAt = Date.now();
       return true;
@@ -201,6 +206,8 @@
     trackQuery: '',
     trackKind: 'all',
     cityQuery: '',
+    chronQuery: '',
+    chronCat: 'all',
     // 「统计 | 列表 | 航迹图」三种视图。默认停在统计——打开一个 tab
     // 先看到成果，再往下翻明细。切到别的 tab 再回来，状态不会被打回原形。
     flightView: 'stats',
@@ -250,6 +257,8 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 9.5h14M9 20l-2 1.5M15 20l2 1.5M9.5 13h.01M14.5 13h.01"/></svg>',
     tracks:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c2.5 0 2.5-6 5-6s2.5 6 5 6 3-4 5-6"/><circle cx="4" cy="19" r="1.6"/><circle cx="19" cy="13" r="1.6"/></svg>',
+    chronicles:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12V21l-6-4-6 4z"/><path d="M9 8h6M9 11.5h4"/></svg>',
   };
 
   /* ------------------------------------------------------------------ */
@@ -1121,6 +1130,144 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* 视图：大事记（PRD 04）                                              */
+  /* ------------------------------------------------------------------ */
+
+  const CHRON_CAT_LABEL = { life: '生活', travel: '旅行', work: '工作', milestone: '里程碑', other: '其他' };
+
+  /** 列表日期列去年份（年份在组头）；精度不足时如实显示月或空。 */
+  function chronDateCol(at) {
+    const v = String(at || '');
+    return v.length >= 7 ? v.slice(5) : '—';
+  }
+
+  /** 受限 Markdown：先转义再只放行 段落/粗体/斜体/链接(http)/无序列表/引用。 */
+  function mdInline(raw) {
+    const re = /\[([^\]]*)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(raw))) {
+      out += esc(raw.slice(last, m.index));
+      if (m[1] !== undefined) {
+        out += /^https?:\/\//i.test(m[2])
+          ? `<a href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(m[1])}</a>`
+          : esc(m[0]);
+      } else if (m[3] !== undefined) out += `<strong>${esc(m[3])}</strong>`;
+      else out += `<em>${esc(m[4])}</em>`;
+      last = re.lastIndex;
+    }
+    return out + esc(raw.slice(last));
+  }
+  function mdRestricted(src) {
+    const lines = String(src || '').split(/\r?\n/);
+    let html = '';
+    let para = [];
+    let list = [];
+    let quote = [];
+    const flushP = () => { if (para.length) { html += `<p>${mdInline(para.join(' '))}</p>`; para = []; } };
+    const flushL = () => { if (list.length) { html += `<ul>${list.map((x) => `<li>${mdInline(x)}</li>`).join('')}</ul>`; list = []; } };
+    const flushQ = () => { if (quote.length) { html += `<blockquote>${mdInline(quote.join(' '))}</blockquote>`; quote = []; } };
+    for (const ln of lines) {
+      const t = ln.trim();
+      if (!t) { flushP(); flushL(); flushQ(); continue; }
+      if (/^[-*]\s+/.test(t)) { flushP(); flushQ(); list.push(t.replace(/^[-*]\s+/, '')); continue; }
+      if (/^>\s?/.test(t)) { flushP(); flushL(); quote.push(t.replace(/^>\s?/, '')); continue; }
+      flushL(); flushQ(); para.push(t);
+    }
+    flushP(); flushL(); flushQ();
+    return html || '<p class="mut">（无正文）</p>';
+  }
+
+  function viewChronicles() {
+    if (!chronicles.length) {
+      return '<div class="wrap"><div class="empty">还没有大事记。打开 chronicle-admin.html 写第一条。</div></div>';
+    }
+    let list = chronicles;
+    if (state.chronCat !== 'all') list = list.filter((c) => c.category === state.chronCat);
+    if (state.chronQuery.trim()) {
+      const q = state.chronQuery.trim().toLowerCase();
+      list = list.filter((c) => [c.title, c.body, c.place].join(' ').toLowerCase().includes(q));
+    }
+    const card = (c) => `
+  <a class="chron" href="#/chronicle/${encodeURIComponent(c.id)}" data-imp="${c.importance}">
+    <span class="chron__dot" aria-hidden="true"></span>
+    <span class="chron__date num">${esc(chronDateCol(c.occurredAt))}</span>
+    <span class="chron__main">
+      <span class="chron__title">${esc(c.title)}</span>
+      <span class="chron__meta">${esc(c.place || '')}${c.links.length ? ` · 关联 ${c.links.length} 条行程` : ''}</span>
+    </span>
+    <span class="tag tag--neutral chron__cat">${esc(CHRON_CAT_LABEL[c.category] || c.category)}</span>
+  </a>`;
+    return `<div class="wrap">
+  <div class="controls">
+    <div class="searchrow"><input class="search" type="search" id="q-chron" data-q="chronQuery" aria-label="搜索大事记" placeholder="搜标题 / 正文 / 地点" value="${esc(state.chronQuery)}"></div>
+    <div class="chips">${chipButtons(
+      [{ value: 'all', label: '全部' }].concat(Object.keys(CHRON_CAT_LABEL).map((k) => ({ value: k, label: CHRON_CAT_LABEL[k] }))),
+      state.chronCat, 'chronCat',
+    )}</div>
+  </div>
+  <div class="section__head" style="margin-top:16px">
+    <h2 class="section__title" aria-live="polite">${list.length} 条大事记</h2>
+  </div>
+  ${list.length
+    ? grouped(list, card, (c) => ({ year: String(c.occurredAt).slice(0, 4) }), '条')
+    : '<div class="empty">这个筛选条件下没有记录</div>'}
+</div>`;
+  }
+
+  function chronLinkRow(l) {
+    if (l.type === 'track') {
+      const t = tracks.find((x) => x.id === l.id);
+      return `<a class="chron-link" href="#/track/${encodeURIComponent(l.id)}">
+        <span class="tag tag--ok">轨迹</span>
+        <span class="chron-link__name">${esc(t ? t.name : l.name)}</span>
+        <span class="chron-link__meta num">${t ? `${t.stats.distanceKm} km · +${t.stats.ascentM} m` : ''}${l.note ? ` · ${esc(l.note)}` : ''}</span>
+      </a>`;
+    }
+    if (l.type === 'rail') {
+      const r = rails.find((x) => String(x.id) === String(l.id));
+      return `<div class="chron-link">
+        <span class="tag tag--rail">铁路</span>
+        <span class="chron-link__name">${esc(r ? `${r.train} ${r.from} → ${r.to}` : l.name)}</span>
+        <span class="chron-link__meta num">${esc(r ? r.date : l.date || '')}${l.note ? ` · ${esc(l.note)}` : ''}</span>
+      </div>`;
+    }
+    const f = flights.find((x) => String(x.id) === String(l.id));
+    return `<div class="chron-link">
+      <span class="tag tag--amber">航班</span>
+      <span class="chron-link__name">${esc(f ? `${f.flightNo} ${f.fromCity} → ${f.toCity}` : l.name)}</span>
+      <span class="chron-link__meta num">${esc(f ? f.date : l.date || '')}${l.note ? ` · ${esc(l.note)}` : ''}</span>
+    </div>`;
+  }
+
+  function viewChronicleDetail(id) {
+    const c = chronicles.find((x) => x.id === id);
+    if (!c) return '<div class="wrap"><div class="empty">找不到这条大事记</div></div>';
+    const range = c.occurredTo ? `${esc(c.occurredAt)} → ${esc(c.occurredTo)}` : esc(c.occurredAt);
+    const groups = ['flight', 'rail', 'track']
+      .map((tp) => ({ tp, rows: c.links.filter((l) => l.type === tp) }))
+      .filter((g) => g.rows.length);
+    return `<div class="wrap">
+  <div class="panel" style="margin-top:16px">
+    <div class="chron-detail__head">
+      <span class="chron-detail__date num">${range}</span>
+      <span class="tag tag--neutral">${esc(CHRON_CAT_LABEL[c.category] || c.category)}</span>
+    </div>
+    <h2 class="panel__title">${esc(c.title)}</h2>
+    ${c.place ? `<div class="chron-detail__place">${esc(c.place)}</div>` : ''}
+    <div class="md">${mdRestricted(c.body)}</div>
+    ${c.source ? `<p class="footnote">来源：${esc(c.source)}</p>` : ''}
+  </div>
+  ${groups.length ? `<div class="panel">
+    <h2 class="panel__title">相关行程</h2>
+    ${groups.map((g) => g.rows.map(chronLinkRow).join('')).join('')}
+  </div>` : ''}
+  <div class="btnrow"><a class="btn btn--ghost" href="#/chronicles">返回大事记</a></div>
+</div>`;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 视图：轨迹详情                                                      */
   /* ------------------------------------------------------------------ */
 
@@ -1254,6 +1401,7 @@
     { key: 'flights', label: '飞行', hash: '#/flights' },
     { key: 'rail', label: '铁路', hash: '#/rail' },
     { key: 'tracks', label: '足迹', hash: '#/tracks' },
+    { key: 'chronicles', label: '大事记', hash: '#/chronicles' },
   ];
 
   function currentRoute() {
@@ -1281,6 +1429,9 @@
       else if (listView) state.railView = 'list';
       return { tab: 'rail' };
     }
+    const cm = hash.match(/^#\/chronicle\/(.+)$/);
+    if (cm) return { tab: 'chronicles', chronicleId: decodeURIComponent(cm[1]), detail: true };
+    if (hash.startsWith('#/chronicles')) return { tab: 'chronicles' };
     if (hash.startsWith('#/tracks')) {
       if (statsView) state.trackView = 'stats';
       else if (listView) state.trackView = 'list';
@@ -1319,7 +1470,7 @@
     }
 
     // F8：统计/地图模块没到位时先占位，注入完再渲染（同几何的占位模式）
-    if (!route.detail) {
+    if (!route.detail && route.tab !== 'chronicles') {
       const need =
         route.sub
           ? null
@@ -1353,11 +1504,13 @@
     document.body.classList.remove('map-expanded');
 
     let html;
-    if (route.detail) html = viewTrackDetail(route.trackId);
+    if (route.detail && route.tab === 'chronicles') html = viewChronicleDetail(route.chronicleId);
+    else if (route.detail) html = viewTrackDetail(route.trackId);
     else if (route.sub === 'cities') html = viewCities();
     else if (route.tab === 'flights') html = viewFlights();
     else if (route.tab === 'rail') html = viewRail();
     else if (route.tab === 'tracks') html = viewTracks();
+    else if (route.tab === 'chronicles') html = viewChronicles();
     else html = viewHome();
 
     // 补一个屏幕阅读器用的 h1：顶栏标题是 <p>（否则一页两个 h1），
@@ -1365,9 +1518,11 @@
     const pageTitle =
       route.sub === 'cities'
         ? '游历城市'
-        : { home: M.site.title, flights: '航班记录', rail: '铁路行程', tracks: '徒步足迹' }[
-            route.tab
-          ];
+        : route.tab === 'chronicles' && route.detail
+          ? (chronicles.find((x) => x.id === route.chronicleId) || {}).title || '大事记'
+          : { home: M.site.title, flights: '航班记录', rail: '铁路行程', tracks: '徒步足迹', chronicles: '大事记' }[
+              route.tab
+            ];
     // R3：支持 View Transitions 时给切页一个交叉淡入；reduced-motion 或老浏览器直换
     const pageHtml = `<h1 class="sr-only">${esc(pageTitle)}</h1>` + html;
     const canVT =
@@ -1415,11 +1570,13 @@
     document.getElementById('topTitle').textContent = title;
     // F4：浏览器标题跟随路由，多标签/书签/分享才分得清页面
     document.title =
-      route.detail || route.sub
-        ? `${pageTitle} · MyWorld`
-        : route.tab === 'home'
-          ? 'MyWorld · 行程记录'
-          : `${pageTitle} · MyWorld`;
+      route.tab === 'chronicles' && route.detail
+        ? `${pageTitle} · 大事记 · MyWorld`
+        : route.detail || route.sub
+          ? `${pageTitle} · MyWorld`
+          : route.tab === 'home'
+            ? 'MyWorld · 行程记录'
+            : `${pageTitle} · MyWorld`;
 
     const back = document.getElementById('back');
     back.style.display = route.detail || route.sub ? 'flex' : 'none';

@@ -2890,3 +2890,47 @@ body.map-expanded {
     transition: none !important;
   }
 }
+/* ==========================================================================
+   大事记（PRD 04）：时间线列表 + 详情受限 Markdown + 相关行程
+   圆点 8/10/12px 落在 4px 网格；不引入新色相，重要性用圆点尺寸/既有色彩表达。
+   ========================================================================== */
+.chron {
+  display: grid;
+  grid-template-columns: 12px 52px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: inherit;
+  text-decoration: none;
+}
+.chron__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); margin-top: 8px; }
+.chron[data-imp="2"] .chron__dot { width: 10px; height: 10px; margin-top: 7px; background: var(--brand); }
+.chron[data-imp="3"] .chron__dot { width: 12px; height: 12px; margin-top: 6px; background: var(--amber); }
+.chron__date { color: var(--ink-2); font-size: 12px; line-height: 24px; }
+.chron__title { display: block; font-size: 15px; line-height: 24px; font-weight: 600; }
+.chron__meta { display: block; color: var(--ink-3); font-size: 12px; line-height: 16px; margin-top: 2px; }
+.chron__cat { align-self: center; }
+.chron-detail__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.chron-detail__date { color: var(--ink-2); font-size: 13px; line-height: 20px; }
+.chron-detail__place { color: var(--ink-3); font-size: 12px; line-height: 16px; margin-bottom: 12px; }
+.md p { font-size: 15px; line-height: 24px; margin: 0 0 12px; }
+.md ul { margin: 0 0 12px; padding-left: 20px; }
+.md li { font-size: 15px; line-height: 24px; margin-bottom: 4px; }
+.md blockquote {
+  margin: 0 0 12px; padding: 8px 12px;
+  border-left: 3px solid var(--brand); background: var(--brand-soft);
+  border-radius: 0 8px 8px 0; color: var(--ink-2); font-size: 14px; line-height: 22px;
+}
+.md a { color: var(--brand); }
+.chron-link {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line-soft);
+  color: inherit; text-decoration: none; align-items: center;
+}
+.chron-link__name { font-size: 14px; line-height: 20px; font-weight: 600; }
+.chron-link__meta { grid-column: 2; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+@media (max-width: 640px) {
+  .chron { grid-template-columns: 12px 44px 1fr; }
+  .chron__cat { grid-column: 3; justify-self: start; margin-top: 4px; }
+}

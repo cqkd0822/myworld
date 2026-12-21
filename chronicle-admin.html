@@ -1,0 +1,103 @@
+<!doctype html>
+<!--
+  [INPUT]: 依赖 /api/chronicles 读、/api/admin/chronicles 写（x-admin-token）。
+  [OUTPUT]: 大事记极简录入页（PRD 04 §5.4 阶段一）；token 只存内存，不落 localStorage。
+  [POS]: 独立管理页，公开可下载但写操作必须带 token；不进主导航。
+  [PROTOCOL]: Update this header on change, then check AGENTS.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>大事记录入 · MyWorld</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+<style>
+  .adm{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+  .adm label{display:block;font-size:12px;color:var(--ink-2);margin:12px 0 4px}
+  .adm input,.adm select,.adm textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font:inherit}
+  .adm textarea{min-height:140px}
+  .adm .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .adm .msg{margin-top:12px;font-size:13px}
+  .adm .msg.ok{color:var(--ok)} .adm .msg.err{color:var(--warn)}
+  .adm .links{margin-top:8px}
+  .adm .links .pick{display:flex;gap:8px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="adm">
+  <h1 style="font-size:20px">大事记录入</h1>
+  <p class="footnote">token 只在本页内存中；关闭即失效。保存后到 <a href="#/chronicles" style="color:var(--brand)">#/chronicles</a> 查看。</p>
+  <label>Admin Token<input id="tok" type="password" autocomplete="off" placeholder="x-admin-token" /></label>
+  <div class="row">
+    <div><label>slug（id）<input id="id" placeholder="2026-first-100k" /></label></div>
+    <div><label>分类<select id="cat"><option value="life">生活</option><option value="travel">旅行</option><option value="work">工作</option><option value="milestone">里程碑</option><option value="other">其他</option></select></label></div>
+  </div>
+  <div class="row">
+    <div><label>日期（YYYY / YYYY-MM / YYYY-MM-DD）<input id="at" placeholder="2026-03-21" /></label></div>
+    <div><label>结束日期（可空）<input id="to" placeholder="" /></label></div>
+  </div>
+  <label>标题<input id="title" maxlength="120" /></label>
+  <div class="row">
+    <div><label>重要度<select id="imp"><option value="1">1 普通</option><option value="2" selected>2 重要</option><option value="3">3 重大</option></select></label></div>
+    <div><label>地点<input id="place" placeholder="江西 · 萍乡" /></label></div>
+  </div>
+  <label>正文（受限 Markdown：段落/粗体/斜体/链接/列表/引用）<textarea id="body"></textarea></label>
+  <label>来源<input id="source" placeholder="完赛证书" /></label>
+  <label>关联行程（搜索选择，可多条）</label>
+  <div class="links">
+    <div class="pick"><select id="lt"><option value="track">轨迹</option><option value="rail">铁路</option><option value="flight">航班</option></select><input id="lq" placeholder="搜名称/车次/航班号" /><button class="btn" id="ladd" type="button">添加</button></div>
+    <div id="llist"></div>
+  </div>
+  <div class="btnrow" style="margin-top:16px"><button class="btn" id="save" type="button">保存</button></div>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+(function(){
+  var links=[]; var DATA={flights:[],rail:[],tracks:[]};
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  fetch('/api/flights').then(r=>r.json()).then(d=>DATA.flights=d).catch(()=>{});
+  fetch('/api/rail').then(r=>r.json()).then(d=>DATA.rail=d).catch(()=>{});
+  fetch('/api/tracks').then(r=>r.json()).then(d=>DATA.tracks=d).catch(()=>{});
+  function renderLinks(){
+    document.getElementById('llist').innerHTML=links.map(function(l,i){
+      return '<div class="pick"><span style="flex:1;font-size:13px">'+esc(l.type)+' / '+esc(l.id)+' '+esc(l.note||'')+'</span><button class="btn btn--ghost" data-rm="'+i+'" type="button">移除</button></div>';
+    }).join('');
+  }
+  document.getElementById('llist').addEventListener('click',function(e){
+    var b=e.target.closest('[data-rm]'); if(!b)return; links.splice(+b.dataset.rm,1); renderLinks();
+  });
+  document.getElementById('ladd').addEventListener('click',function(){
+    var tp=document.getElementById('lt').value, q=document.getElementById('lq').value.trim().toLowerCase();
+    var pool= tp==='track'?DATA.tracks: tp==='rail'?DATA.rail:DATA.flights;
+    var hit=pool.find(function(x){
+      var label= tp==='track'?x.name: tp==='rail'?(x.train+' '+x.from+' '+x.to):(x.flightNo+' '+x.fromCity+' '+x.toCity);
+      return String(label).toLowerCase().includes(q)||String(x.id)===q;
+    });
+    if(!hit){setMsg('没找到匹配的行程','err');return;}
+    links.push({type:tp,id:String(hit.id),note:''}); renderLinks(); setMsg('已添加关联','ok');
+  });
+  function setMsg(t,cls){var m=document.getElementById('msg');m.textContent=t;m.className='msg '+cls;}
+  document.getElementById('save').addEventListener('click',function(){
+    var tok=document.getElementById('tok').value;
+    if(!tok){setMsg('先填 token','err');return;}
+    var payload={
+      id:document.getElementById('id').value.trim(),
+      occurredAt:document.getElementById('at').value.trim(),
+      occurredTo:document.getElementById('to').value.trim()||null,
+      title:document.getElementById('title').value,
+      body:document.getElementById('body').value,
+      category:document.getElementById('cat').value,
+      importance:+document.getElementById('imp').value,
+      place:document.getElementById('place').value||null,
+      source:document.getElementById('source').value||null,
+      links:links
+    };
+    fetch('/api/admin/chronicles',{method:'POST',headers:{'content-type':'application/json','x-admin-token':tok},body:JSON.stringify(payload)})
+      .then(r=>r.json().then(d=>({ok:r.ok,d:d})))
+      .then(function(r){ if(r.ok&&r.d.ok){setMsg('保存成功：'+r.d.id,'ok');} else {setMsg(r.d.error||'保存失败','err');} })
+      .catch(e=>setMsg(String(e),'err'));
+  });
+})();
+</script>
+</body>
+</html>

@@ -53,6 +53,148 @@ async function jsonWithEtag(request, data, ttl = 300) {
   });
 }
 
+
+/* ------------------------------------------------------------------ */
+/* 大事记（PRD 04）：公开读 + ADMIN_TOKEN 写                            */
+/* ------------------------------------------------------------------ */
+
+const CHRON_CATS = ['life', 'travel', 'work', 'milestone', 'other'];
+const CHRON_DATE_RE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+const padDate = (s) => (s.length === 4 ? s + '-01-01' : s.length === 7 ? s + '-01' : s);
+/** 格式之外再查月/日真实范围，拒绝 2026-13 / 2026-02-30 这类伪日期。 */
+function validChronDate(s) {
+  if (!CHRON_DATE_RE.test(s)) return false;
+  const p = s.split('-');
+  if (p[1] && (+p[1] < 1 || +p[1] > 12)) return false;
+  if (p[2]) {
+    const dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+p[1] - 1];
+    if (+p[2] < 1 || +p[2] > dim) return false;
+  }
+  return true;
+}
+const jsonPrivate = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store' } });
+
+/** 校验规则见 PRD 04 §4.2；返回中文错误串或 null。 */
+function validateChronicle(b) {
+  if (!b || typeof b !== 'object') return '请求体必须是对象';
+  if (!/^[a-z0-9-]{1,80}$/.test(b.id || '')) return 'id 只允许小写字母/数字/连字符，1–80 字符';
+  if (!validChronDate(b.occurredAt || '')) return 'occurredAt 必须为合法的 YYYY / YYYY-MM / YYYY-MM-DD';
+  if (b.occurredTo != null && b.occurredTo !== '') {
+    if (!validChronDate(b.occurredTo)) return 'occurredTo 必须为合法的 YYYY / YYYY-MM / YYYY-MM-DD';
+    if (padDate(b.occurredTo) < padDate(b.occurredAt)) return 'occurredTo 早于 occurredAt';
+  }
+  const title = String(b.title || '');
+  if (title.length < 1 || title.length > 120) return 'title 需 1–120 字';
+  if (b.body != null && (typeof b.body !== 'string' || b.body.length > 20000)) return 'body 需为字符串且 ≤20000 字';
+  if (!CHRON_CATS.includes(b.category)) return 'category 不在白名单';
+  if (!Number.isInteger(b.importance) || b.importance < 1 || b.importance > 3) return 'importance 需为 1–3 整数';
+  const links = b.links || [];
+  if (!Array.isArray(links) || links.length > 32) return 'links 需为数组且 ≤32 条';
+  for (const l of links) {
+    if (!['flight', 'rail', 'track'].includes(l.type)) return 'links.type 不在白名单';
+    if (!l.id || typeof l.id !== 'string') return 'links.id 需为非空字符串';
+  }
+  return null;
+}
+
+async function entityIndex(env) {
+  const [f, r, t] = await Promise.all([
+    env.DB.prepare('SELECT id, flight_no, from_raw, to_raw, date FROM flights').all(),
+    env.DB.prepare('SELECT id, train, from_station, to_station, date FROM rail').all(),
+    env.DB.prepare('SELECT id, name, date FROM tracks').all(),
+  ]);
+  const idx = { flight: {}, rail: {}, track: {} };
+  for (const x of f.results) idx.flight[String(x.id)] = { name: `${x.flight_no} ${x.from_raw} → ${x.to_raw}`, date: x.date };
+  for (const x of r.results) idx.rail[String(x.id)] = { name: `${x.train} ${x.from_station} → ${x.to_station}`, date: x.date };
+  for (const x of t.results) idx.track[x.id] = { name: x.name, date: x.date };
+  return idx;
+}
+
+function shapeChronicle(x, links, idx) {
+  return {
+    id: x.id, occurredAt: x.occurred_at, occurredTo: x.occurred_to, title: x.title, body: x.body,
+    category: x.category, importance: x.importance, place: x.place, source: x.source,
+    links: links.filter((l) => l.chronicle_id === x.id).map((l) => {
+      const e = (idx[l.entity_type] || {})[l.entity_id] || {};
+      return { type: l.entity_type, id: l.entity_id, note: l.note, name: e.name || l.entity_id, date: e.date || null };
+    }),
+    createdAt: x.created_at, updatedAt: x.updated_at,
+  };
+}
+
+async function chroniclePublic(request, env, path) {
+  if (path === '/api/chronicles') {
+    const { results } = await env.DB.prepare('SELECT * FROM chronicles WHERE is_hidden=0 ORDER BY occurred_at DESC, id DESC').all();
+    const ids = results.map((x) => x.id);
+    const links = ids.length
+      ? (await env.DB.prepare(`SELECT * FROM chronicle_links WHERE chronicle_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results
+      : [];
+    const idx = await entityIndex(env);
+    return jsonWithEtag(request, results.map((x) => shapeChronicle(x, links, idx)));
+  }
+  const m = path.match(/^\/api\/chronicles\/([^/]+)$/);
+  if (m) {
+    const id = decodeURIComponent(m[1]);
+    const x = await env.DB.prepare('SELECT * FROM chronicles WHERE id=? AND is_hidden=0').bind(id).first();
+    if (!x) return jsonPrivate({ ok: false, error: 'not found' }, 404);
+    const links = (await env.DB.prepare('SELECT * FROM chronicle_links WHERE chronicle_id=?').bind(id).all()).results;
+    const idx = await entityIndex(env);
+    return jsonWithEtag(request, shapeChronicle(x, links, idx));
+  }
+  return null;
+}
+
+async function chronicleAdmin(request, env, path) {
+  const m = path.match(/^\/api\/admin\/chronicles(?:\/([^/]+))?$/);
+  if (!m) return null;
+  const id = m[1] ? decodeURIComponent(m[1]) : null;
+  const now = new Date().toISOString();
+
+  if (request.method === 'DELETE' && id) {
+    const r = await env.DB.prepare('UPDATE chronicles SET is_hidden=1, updated_at=? WHERE id=?').bind(now, id).run();
+    if (!r.meta.changes) return jsonPrivate({ ok: false, error: 'not found' }, 404);
+    return jsonPrivate({ ok: true, id, hidden: true });
+  }
+  if (request.method !== 'POST' && request.method !== 'PUT') return jsonPrivate({ ok: false, error: 'method not allowed' }, 405);
+
+  let b;
+  try { b = await request.json(); } catch { return jsonPrivate({ ok: false, error: 'invalid JSON' }, 400); }
+  const err = validateChronicle(b);
+  if (err) return jsonPrivate({ ok: false, error: err }, 400);
+  if (request.method === 'PUT' && b.id !== id) return jsonPrivate({ ok: false, error: 'body.id 与路径 id 不一致' }, 400);
+
+  const idx = await entityIndex(env);
+  for (const l of b.links || []) {
+    if (!(idx[l.type] || {})[l.id]) return jsonPrivate({ ok: false, error: `关联实体不存在：${l.type}/${l.id}` }, 400);
+  }
+  const links = b.links || [];
+  const linkStmts = links.map((l) =>
+    env.DB.prepare('INSERT INTO chronicle_links (chronicle_id, entity_type, entity_id, note, created_at) VALUES (?,?,?,?,?)')
+      .bind(b.id, l.type, l.id, l.note || '', now));
+
+  if (request.method === 'POST') {
+    if (await env.DB.prepare('SELECT id FROM chronicles WHERE id=?').bind(b.id).first())
+      return jsonPrivate({ ok: false, error: 'id 已存在' }, 409);
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO chronicles (id,occurred_at,occurred_to,title,body,category,importance,place,source,is_hidden,owner_id,created_at,updated_at)
+                      VALUES (?,?,?,?,?,?,?,?,?,0,NULL,?,?)`)
+        .bind(b.id, b.occurredAt, b.occurredTo || null, b.title, b.body || '', b.category, b.importance, b.place || null, b.source || null, now, now),
+      ...linkStmts,
+    ]);
+    return jsonPrivate({ ok: true, id: b.id }, 201);
+  }
+  if (!(await env.DB.prepare('SELECT id FROM chronicles WHERE id=?').bind(id).first()))
+    return jsonPrivate({ ok: false, error: 'not found' }, 404);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE chronicles SET occurred_at=?,occurred_to=?,title=?,body=?,category=?,importance=?,place=?,source=?,updated_at=? WHERE id=?`)
+      .bind(b.occurredAt, b.occurredTo || null, b.title, b.body || '', b.category, b.importance, b.place || null, b.source || null, now, id),
+    env.DB.prepare('DELETE FROM chronicle_links WHERE chronicle_id=?').bind(id),
+    ...linkStmts,
+  ]);
+  return jsonPrivate({ ok: true, id });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -88,7 +230,9 @@ export default {
       }
       // 统计重算留在构建期（node tools/build-tracks.mjs 改 MANIFEST 阈值后重灌），
       // 不在边缘做：免费档 10 ms CPU 扛不住万点级轨迹的全量重算。
-      // 这个鉴权壳子留给后面的 /admin 上传（GPX/截图解析后写 D1）。
+      // 大事记写接口（PRD 04）；其余 /admin 路由仍留给后续上传功能。
+      const ca = await chronicleAdmin(request, env, path);
+      if (ca) return ca;
       return json({ ok: false, error: 'unknown admin route' }, 0, 404);
     }
 
@@ -99,6 +243,9 @@ export default {
     try {
       const gpxMatch = path.match(/^\/gpx\/([a-z0-9-]+\.gpx)$/i);
       if (gpxMatch) return r2Gpx(decodeURIComponent(gpxMatch[1]), request, env);
+
+      const cp = await chroniclePublic(request, env, path);
+      if (cp) return cp;
 
       if (path === '/api/health') {
         const [f, r, t, raw] = await Promise.all([
