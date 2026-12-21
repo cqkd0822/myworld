@@ -906,7 +906,7 @@ const MANIFEST = [
   {
     id: '2026-12-12-hangzhou-xihu-trailrun',
     file: '2026-12-12-hangzhou-xihu-trailrun.gpx',
-    name: '杭州西湖群山越野跑',
+    name: '杭州隆7冬芝越野跑',
     date: '2026-12-12',
     region: '浙江 · 杭州',
     kind: 'run',
@@ -928,7 +928,7 @@ const MANIFEST = [
   {
     id: '2026-12-20-pingxiang-wugongshan-summit',
     file: '2026-12-20-pingxiang-wugongshan-summit.gpx',
-    name: '萍乡武功山一日登顶',
+    name: '武功山景区登顶（白武）',
     date: '2026-12-20',
     region: '江西 · 萍乡',
     kind: 'hike',
