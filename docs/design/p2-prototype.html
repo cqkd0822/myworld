@@ -1,0 +1,229 @@
+<!doctype html>
+<!--
+  [INPUT]: 依赖 docs/prd/p2-experience.md 的五项 P2 需求与 alignment-spec 的对齐 token。
+  [OUTPUT]: 单文件高保真原型：年度报告/分享卡(canvas)、分段配速+剖面联动、历史天气、离线包、航程系数。
+  [POS]: 设计稿，不改生产代码；供 PRD 05 评审。
+  [PROTOCOL]: Update this header on change, then check AGENTS.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MyWorld · P2 体验原型</title>
+<style>
+:root{
+  --e1:16px;--e2:32px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --h-tag:20px;--h-chip:32px;--h-ctl:40px;--h-btn:48px;
+  --r-surf:16px;--r-ctl:12px;--r-sm:8px;--r-tag:6px;
+  --bg:#0c1220;--card:#151d31;--card2:#101828;--line:#242e47;--line-soft:#1b2438;
+  --ink:#eef2f9;--ink2:#9aa5bd;--ink3:#667089;
+  --brand:#5aa2ff;--brand-soft:#16233c;--ok:#34d399;--ok-soft:#123326;
+  --rail:#2dd4bf;--amber:#f5b04d;--amber-soft:#332614;--warn:#ff7a7e;
+  --f:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#070b14;color:var(--ink);font:15px/24px var(--f);-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1040px;margin:0 auto;padding:0 var(--e1) 80px}
+.topbar{position:sticky;top:0;z-index:9;background:rgba(12,18,32,.94);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topbar .in{max-width:1040px;margin:0 auto;height:56px;display:flex;align-items:center;gap:var(--s3);padding:0 var(--e1)}
+.brand{font-weight:700;font-size:15px}
+.tabs{display:flex;gap:var(--s2);overflow-x:auto;padding:var(--s3) var(--e1);max-width:1040px;margin:0 auto}
+.tab{flex:0 0 auto;height:var(--h-chip);padding:0 var(--s4);border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--card);color:var(--ink2);font-size:13px;cursor:pointer}
+.tab.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+section{display:none}section.on{display:block}
+.panel{background:var(--card);border:1px solid var(--line-soft);border-radius:var(--r-surf);padding:var(--s5);margin-top:var(--s4)}
+.panel h2{font-size:17px;line-height:24px;margin-bottom:var(--s4)}
+.mut{color:var(--ink2)}.dim{color:var(--ink3)}
+.t11{font-size:11px;line-height:16px}.t12{font-size:12px;line-height:16px}.t13{font-size:13px;line-height:20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3)}
+.stat{background:var(--card2);border:1px solid var(--line-soft);border-radius:var(--r-ctl);padding:var(--s4)}
+.stat .v{font-size:24px;line-height:32px;font-weight:700}
+.stat .l{font-size:12px;color:var(--ink3);margin-top:2px}
+.tag{display:inline-flex;align-items:center;height:var(--h-tag);padding:0 var(--s2);border-radius:var(--r-tag);font-size:11px;background:var(--card2);border:1px solid var(--line);color:var(--ink2)}
+.tag.b{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.tag.g{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.tag.a{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.btn{height:var(--h-btn);padding:0 var(--s5);border-radius:var(--r-ctl);border:1px solid var(--brand);background:var(--brand-soft);color:var(--brand);font-size:15px;cursor:pointer}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink2)}
+.row{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap}
+.hero{display:flex;align-items:baseline;gap:var(--s4);margin:var(--s5) 0 var(--s3)}
+.hero .y{font-size:56px;line-height:64px;font-weight:800;letter-spacing:-1px}
+canvas#card{width:100%;max-width:600px;border-radius:var(--r-ctl);border:1px solid var(--line);display:block;margin-top:var(--s4)}
+.split{display:grid;grid-template-columns:52px 1fr 96px;gap:var(--s3);align-items:center;padding:6px 0;border-bottom:1px solid var(--line-soft)}
+.split .bar{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--brand),var(--amber))}
+.profile{position:relative;margin-top:var(--s4)}
+.profile svg{width:100%;height:140px;display:block}
+.cursor{position:absolute;top:0;bottom:0;width:1px;background:var(--amber);pointer-events:none}
+.readout{position:absolute;top:-8px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 8px;font-size:11px;white-space:nowrap}
+.mapbox{position:relative;height:180px;border-radius:var(--r-ctl);border:1px solid var(--line);background:
+  radial-gradient(circle at 30% 40%,#12203a 0,transparent 60%),
+  radial-gradient(circle at 70% 60%,#10202e 0,transparent 55%),var(--card2);overflow:hidden;margin-top:var(--s3)}
+.mapbox .path{position:absolute;inset:0}
+.marker{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--amber);border:2px solid #070b14;transform:translate(-50%,-50%)}
+.wx{display:flex;gap:var(--s3);flex-wrap:wrap}
+.wx .day{background:var(--card2);border:1px solid var(--line-soft);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);min-width:120px}
+.wx .d{font-size:12px;color:var(--ink3)}
+.wx .t{font-size:17px;font-weight:600;margin-top:2px}
+.foldhead{cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.packbar{height:8px;border-radius:4px;background:var(--card2);overflow:hidden;margin-top:var(--s3)}
+.packbar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.banner{display:flex;justify-content:space-between;align-items:center;background:var(--brand-soft);border:1px solid var(--brand);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);margin-top:var(--s4)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-ctl);overflow:hidden}
+.seg button{height:var(--h-chip);padding:0 var(--s4);background:var(--card);color:var(--ink2);border:0;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--brand-soft);color:var(--brand)}
+@media(max-width:640px){.grid{grid-template-columns:repeat(2,1fr)}.hero .y{font-size:40px;line-height:48px}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in"><span class="brand">MyWorld</span><span class="t12 dim">P2 体验原型 · 评审用</span></div></div>
+<div class="tabs" id="tabs">
+  <button class="tab on" data-s="s1">年度报告</button>
+  <button class="tab" data-s="s2">分段+联动</button>
+  <button class="tab" data-s="s3">历史天气</button>
+  <button class="tab" data-s="s4">离线包</button>
+  <button class="tab" data-s="s5">航程系数</button>
+</div>
+<div class="wrap">
+
+<section id="s1" class="on">
+  <div class="row" style="margin-top:16px">
+    <span class="tag b">2026</span><span class="tag">2025</span><span class="tag">2024</span><span class="tag">2023</span>
+  </div>
+  <div class="hero"><span class="y num">2026</span><span class="mut">这一年，你在路上</span></div>
+  <div class="grid">
+    <div class="stat"><div class="v num">43</div><div class="l">段航班</div></div>
+    <div class="stat"><div class="v num">25</div><div class="l">段铁路</div></div>
+    <div class="stat"><div class="v num">23</div><div class="l">条轨迹</div></div>
+    <div class="stat"><div class="v num">5.2万</div><div class="l">飞行 km（直线）</div></div>
+    <div class="stat"><div class="v num">486</div><div class="l">徒步 km</div></div>
+    <div class="stat"><div class="v num">28,410</div><div class="l">爬升 m</div></div>
+  </div>
+  <div class="panel"><h2>最常飞航线</h2>
+    <div class="split"><span class="t13">杭州 ⇄ 重庆</span><div class="bar" style="width:100%"></div><span class="t12 mut num">15 次</span></div>
+    <div class="split"><span class="t13">广州 ⇄ 杭州</span><div class="bar" style="width:66%"></div><span class="t12 mut num">10 次</span></div>
+    <div class="split"><span class="t13">成都 ⇄ 杭州</span><div class="bar" style="width:53%"></div><span class="t12 mut num">8 次</span></div>
+  </div>
+  <div class="panel"><h2>分享卡（1200×630 · 客户端 canvas）</h2>
+    <canvas id="card" width="1200" height="630"></canvas>
+    <div class="row" style="margin-top:16px"><button class="btn" id="dl">下载 PNG</button><button class="btn ghost" id="sh">系统分享</button><span class="t12 dim">不上传服务端；og:image 待域名</span></div>
+  </div>
+</section>
+
+<section id="s2">
+  <div class="panel"><h2>武功山景区登顶（白武）· 分段配速</h2>
+    <div class="row" style="margin-bottom:8px"><span class="tag g">14.25 km</span><span class="tag a">+1323 m</span><span class="tag">移动 4h02m</span></div>
+    <div id="splits"></div>
+  </div>
+  <div class="panel"><h2>海拔剖面 ↔ 地图 双向光标</h2>
+    <div class="profile" id="prof">
+      <svg viewBox="0 0 600 140" preserveAspectRatio="none"><path id="elepath" fill="none" stroke="#5aa2ff" stroke-width="2"/></svg>
+      <div class="cursor" id="cur" style="left:30%"></div>
+      <div class="readout num" id="ro" style="left:30%">12.0 km · 1420 m</div>
+    </div>
+    <div class="mapbox"><svg class="path" viewBox="0 0 600 180" preserveAspectRatio="none"><path id="mappath" fill="none" stroke="#2dd4bf" stroke-width="2"/></svg><div class="marker" id="mk" style="left:30%;top:50%"></div></div>
+    <p class="t12 dim" style="margin-top:8px">hover 剖面或地图：光标与 marker 同步（rAF 节流）。</p>
+  </div>
+</section>
+
+<section id="s3">
+  <div class="panel"><h2>徽州古城环新安江 · 新安试墨 40K</h2>
+    <div class="row"><span class="tag b">2026-10-31</span><span class="tag">安徽 · 歙县</span></div>
+    <div class="foldhead" style="margin-top:16px" id="wxhead"><h2 style="margin:0">当日天气 <span class="t12 dim">Open-Meteo ERA5</span></h2><span class="t12 dim" id="wxarrow">展开 ▾</span></div>
+    <div class="wx" id="wxbody" style="display:none;margin-top:12px">
+      <div class="day"><div class="d">10-31 周六</div><div class="t num">18° / 9°</div><div class="t12 mut">☀️ 晴 · 降水 0 mm</div></div>
+    </div>
+    <p class="t11 dim" style="margin-top:12px">数据：Open-Meteo Historical Archive（非商业免费）；localStorage 缓存 30 天；失败静默隐藏。</p>
+  </div>
+  <div class="panel"><h2>多日轨迹示例 · 武功山两日穿越</h2>
+    <div class="wx">
+      <div class="day"><div class="d">10-24 周六</div><div class="t num">16° / 8°</div><div class="t12 mut">🌧 小雨 · 2.1 mm</div></div>
+      <div class="day"><div class="d">10-25 周日</div><div class="t num">14° / 6°</div><div class="t12 mut">⛅ 多云 · 0 mm</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="s4">
+  <div class="panel"><h2>全离线数据包</h2>
+    <p class="t13 mut">把 5 个列表 + 全部 track_raw（约 1 MB）存进 IndexedDB；断网时 boot 回落到离线包，整站含轨迹地图可浏览。</p>
+    <div class="row" style="margin-top:16px"><button class="btn" id="pack">下载离线包</button><button class="btn ghost" id="clear">清除</button><span class="t12 dim" id="packstate">未下载</span></div>
+    <div class="packbar"><i id="packfill"></i></div>
+  </div>
+  <div class="banner"><span class="t13"> 把 MyWorld 安装到主屏幕，离线也能开</span><span class="row"><button class="btn" style="height:32px">安装</button><button class="btn ghost" style="height:32px">✕</button></span></div>
+</section>
+
+<section id="s5">
+  <div class="panel"><h2>飞行里程口径</h2>
+    <div class="seg" id="distseg"><button class="on" data-k="1">直线距离</button><button data-k="1.10">估算航路 ×1.10</button></div>
+    <div class="grid" style="margin-top:16px">
+      <div class="stat"><div class="v num" id="d1">121,559</div><div class="l" id="d1l">累计飞行 km · 直线</div></div>
+      <div class="stat"><div class="v num" id="d2">3.0</div><div class="l">绕地球圈数</div></div>
+      <div class="stat"><div class="v num" id="d3">742</div><div class="l">均价 ¥ / 段</div></div>
+    </div>
+    <p class="t12 dim" style="margin-top:12px">估算 = 直线 × K（K=1.10，集中配置）；始终标注「估算」，不改 D1、不改直线主口径。</p>
+  </div>
+</section>
+
+</div>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s);};
+  document.getElementById('tabs').addEventListener('click',function(e){
+    var b=e.target.closest('.tab');if(!b)return;
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===b);});
+    document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id===b.dataset.s);});
+  });
+  // 分享卡 canvas
+  var c=$('#card'),g=c.getContext('2d');
+  g.fillStyle='#0c1220';g.fillRect(0,0,1200,630);
+  g.fillStyle='#16233c';g.fillRect(0,0,1200,8);
+  g.fillStyle='#eef2f9';g.font='800 150px -apple-system,PingFang SC,sans-serif';g.fillText('2026',60,220);
+  g.fillStyle='#9aa5bd';g.font='400 34px -apple-system,PingFang SC,sans-serif';g.fillText('这一年，你在路上',60,280);
+  var stats=[['43','段航班'],['25','段铁路'],['23','条轨迹'],['5.2万','飞行 km']];
+  stats.forEach(function(s,i){var x=60+i*290;g.fillStyle='#151d31';g.fillRect(x,340,260,150);
+    g.fillStyle='#5aa2ff';g.font='700 56px -apple-system,PingFang SC,sans-serif';g.fillText(s[0],x+24,410);
+    g.fillStyle='#667089';g.font='400 26px -apple-system,PingFang SC,sans-serif';g.fillText(s[1],x+24,455);});
+  g.fillStyle='#667089';g.font='400 24px -apple-system,PingFang SC,sans-serif';
+  g.fillText('杭州⇄重庆 15 次 · 广州⇄杭州 10 次 · 成都⇄杭州 8 次',60,560);
+  g.fillText('MyWorld · 行程记录',900,560);
+  $('#dl').onclick=function(){var a=document.createElement('a');a.download='myworld-2026.png';a.href=c.toDataURL('image/png');a.click();};
+  $('#sh').onclick=function(){c.toBlob(function(b){var f=new File([b],'myworld-2026.png',{type:'image/png'});
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]});else alert('当前浏览器不支持系统分享，已改用下载');});};
+  // 分段
+  var paces=[16.2,17.8,19.4,21.0,18.6,16.9,20.3,22.5,19.1,17.4,18.8,20.9,23.4,18.2];
+  $('#splits').innerHTML=paces.map(function(p,i){var w=Math.round(p/24*100);
+    return '<div class="split"><span class="t12 mut num">'+(i+1)+' km</span><div class="bar" style="width:'+w+'%"></div><span class="t12 num mut">'+Math.floor(p)+"'"+String(Math.round((p%1)*60)).padStart(2,'0')+'" /km</span></div>';}).join('');
+  // 剖面 + 地图联动
+  var pts=[];for(var i=0;i<=60;i++){var x=i*10;var y=100-40*Math.sin(i/9)-i*0.5+8*Math.sin(i/3);pts.push([x,y]);}
+  $('#elepath').setAttribute('d','M'+pts.map(function(p){return p[0]+','+p[1];}).join(' L'));
+  var mpts=[];for(var j=0;j<=60;j++){var mx=j*10;var my=90+40*Math.sin(j/7)+10*Math.cos(j/4);mpts.push([mx,my]);}
+  $('#mappath').setAttribute('d','M'+mpts.map(function(p){return p[0]+','+p[1];}).join(' L'));
+  function setCursor(frac){frac=Math.max(0,Math.min(1,frac));
+    $('#cur').style.left=(frac*100)+'%';$('#ro').style.left=(frac*100)+'%';
+    var km=(frac*14.25).toFixed(1);var ele=Math.round(1200+300*Math.sin(frac*6)+frac*200);
+    $('#ro').textContent=km+' km · '+ele+' m';
+    var idx=Math.round(frac*60);$('#mk').style.left=(mpts[idx][0]/600*100)+'%';$('#mk').style.top=(mpts[idx][1]/180*100)+'%';}
+  var raf=null;
+  function hover(el,e){var r=el.getBoundingClientRect();var f=(e.clientX-r.left)/r.width;
+    if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){setCursor(f);});}
+  $('#prof').addEventListener('mousemove',function(e){hover($('#prof'),e);});
+  document.querySelector('.mapbox').addEventListener('mousemove',function(e){hover(document.querySelector('.mapbox'),e);});
+  setCursor(0.3);
+  // 天气折叠
+  $('#wxhead').onclick=function(){var b=$('#wxbody');var open=b.style.display!=='none';
+    b.style.display=open?'none':'flex';$('#wxarrow').textContent=open?'展开 ▾':'收起 ';};
+  // 离线包
+  $('#pack').onclick=function(){var p=0;$('#packstate').textContent='下载中…';
+    var t=setInterval(function(){p+=10;$('#packfill').style.width=p+'%';
+      if(p>=100){clearInterval(t);$('#packstate').textContent='已下载 · 1.02 MB · 断网可浏览';}},120);};
+  $('#clear').onclick=function(){$('#packfill').style.width='0';$('#packstate').textContent='未下载';};
+  // 航程系数
+  $('#distseg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+    document.querySelectorAll('#distseg button').forEach(function(x){x.classList.toggle('on',x===b);});
+    var k=parseFloat(b.dataset.k);var base=121559;var v=Math.round(base*k);
+    $('#d1').textContent=v.toLocaleString();$('#d2').textContent=(v/40075).toFixed(1);
+    $('#d1l').textContent=k===1?'累计飞行 km · 直线':'累计飞行 km · 估算航路（×1.10）';});
+})();
+</script>
+</body>
+</html>
