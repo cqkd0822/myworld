@@ -1272,6 +1272,7 @@
   /* ------------------------------------------------------------------ */
 
   let mapRef = null;
+  let lastMapKey = null;
 
   function viewTrackDetail(id) {
     const t = tracks.find((x) => x.id === id);
@@ -1459,6 +1460,20 @@
     const route = currentRoute();
     const view = document.getElementById('view');
 
+    // 同页刷新（keep：SWR 数据更新 / 聚焦重取 / 筛选）且地图路由不变时，
+    // 保留地图 DOM 与实例、不走 View Transitions——否则每次刷新都销毁重建
+    // 地图（闪烁）并叠 VT 遮罩（连续刷新时遮罩拦截点击，tab 点不动）。
+    const mapKey = route.detail
+      ? 'track:' + route.trackId
+      : route.tab === 'home' && !route.sub
+        ? 'city'
+        : route.tab === 'flights' && state.flightView === 'map'
+          ? 'flights'
+          : route.tab === 'rail' && state.railView === 'map'
+            ? 'rail'
+            : null;
+    const sameMapKeep = reason === 'keep' && mapKey !== null && mapKey === lastMapKey;
+
     // 详情页先确保几何到位，否则地图/剖面/补给点列表画不出来
     if (route.detail) {
       const t0 = tracks.find((x) => x.id === route.trackId);
@@ -1492,13 +1507,16 @@
       }
     }
 
-    // 换页前先释放地图实例，否则每进一次详情就多留一个 WebGL context
-    if (mapRef) {
-      M.map.destroy();
-      mapRef = null;
+    // 换页前先释放地图实例，否则每进一次详情就多留一个 WebGL context。
+    // 同页刷新且地图不变时跳过销毁，配合 swap 里的 DOM 保留实现无闪烁刷新。
+    if (!sameMapKeep) {
+      if (mapRef) {
+        M.map.destroy();
+        mapRef = null;
+      }
+      // routemap 是懒加载模块：没进过地图页时它还不存在（直接开 #/rail/list 就会命中）
+      if (M.routemap) M.routemap.destroy();
     }
-    // routemap 是懒加载模块：没进过地图页时它还不存在（直接开 #/rail/list 就会命中）
-    if (M.routemap) M.routemap.destroy();
     // 展开态的地图宿主随 innerHTML 一起销毁，body 上的锁滚动标志要手动清，
     // 否则换页后整页滚不动
     document.body.classList.remove('map-expanded');
@@ -1526,6 +1544,7 @@
     // R3：支持 View Transitions 时给切页一个交叉淡入；reduced-motion 或老浏览器直换
     const pageHtml = `<h1 class="sr-only">${esc(pageTitle)}</h1>` + html;
     const canVT =
+      reason !== 'keep' &&
       typeof document.startViewTransition === 'function' &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
     // R3 修正：View Transitions 的回调是**异步**的（独立 task 里跑），
@@ -1539,10 +1558,22 @@
       else if (route.tab === 'home' && !route.sub) mountCityMap();
     };
     const swap = () => {
+      let preserved = null;
+      if (sameMapKeep) {
+        preserved = view.querySelector('#cityMapHost, #tmapHost, #mapHost');
+        if (preserved) preserved.remove();
+      }
       view.innerHTML = pageHtml;
-      mountMaps();
+      if (preserved) {
+        const slot = view.querySelector('#cityMapHost, #tmapHost, #mapHost');
+        if (slot) slot.replaceWith(preserved);
+        else mountMaps();
+      } else {
+        mountMaps();
+      }
       if (afterSwap) afterSwap();
     };
+    lastMapKey = mapKey;
     if (canVT) {
       // 连续切页会让上一个 transition 被 skip，其 finished 以 AbortError reject，
       // 不接住就是控制台未捕获噪音
