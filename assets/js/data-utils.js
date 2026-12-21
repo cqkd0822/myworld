@@ -498,6 +498,7 @@
   const TRACK_CITY_ALIAS = {
     徽杭古道: '宣城',
     武功山: '萍乡',
+    歙县: '黄山',
   };
 
   function trackCity(t) {

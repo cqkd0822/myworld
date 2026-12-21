@@ -1,3 +1,11 @@
+<!--
+  L3 File Header Contract
+  [INPUT]: depends on the measured CSS values in assets/css/style.css and the UI assumptions in the product documents.
+  [OUTPUT]: provides the E1/E2, 4pt, typography, control-height and radius rules for MyWorld UI work.
+  [POS]: the alignment source of truth for all high-fidelity prototypes and later production refactors.
+  [PROTOCOL]: Update this header on change, then check AGENTS.md
+-->
+
 # 视觉对齐规格 · 改进稿说明与迭代意见
 
 > 状态：**改进稿待评审**（2026-10-27）。配套高保真原型：[prototype.html](prototype.html)

@@ -16,3 +16,7 @@ README.md
 *.log
 .wrangler
 gpx/
+backups/
+docs/
+AGENTS.md
+.r2-gpx-manifest.json
