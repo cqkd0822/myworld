@@ -11,6 +11,7 @@
 
   --bg: #0c1220;
   --card: #151d31;
+  --card2: #101828;
   --line: #242e47;
   --line-soft: #1b2438;
 
@@ -2934,3 +2935,59 @@ body.map-expanded {
   .chron { grid-template-columns: 12px 44px 1fr; }
   .chron__cat { grid-column: 3; justify-self: start; margin-top: 4px; }
 }
+
+/* ==========================================================================
+   P2-2 分段配速 + 剖面↔地图光标
+   ========================================================================== */
+.split {
+  display: grid;
+  grid-template-columns: 44px 1fr 76px 64px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.split__km { font-size: 12px; color: var(--ink-2); }
+.split__bar { height: 12px; border-radius: 6px; background: var(--card2, #101828); overflow: hidden; }
+.split__bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--amber)); border-radius: 6px; }
+.split__pace { font-size: 12px; color: var(--ink); text-align: right; }
+.split__pace small { color: var(--ink-3); }
+.split__asc { font-size: 12px; color: var(--ink-3); text-align: right; }
+.profile-wrap { position: relative; }
+.profile-cursor { position: absolute; top: 0; bottom: 20px; width: 1px; background: var(--amber); pointer-events: none; }
+.profile-readout {
+  position: absolute; top: -6px; transform: translateX(-50%);
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: 2px 8px; font-size: 11px; white-space: nowrap; pointer-events: none;
+}
+@media (max-width: 640px) {
+  .split { grid-template-columns: 36px 1fr 64px; }
+  .split__asc { display: none; }
+}
+
+/* ==========================================================================
+   P2-3 天气 / P2-5 口径切换
+   ========================================================================== */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: 8px; }
+.seg button { height: 32px; padding: 0 16px; background: var(--card); color: var(--ink-2); border: 0; font-size: 13px; cursor: pointer; }
+.seg button.on { background: var(--brand-soft); color: var(--brand); }
+.foldhead { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+.wx { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.wx__day { background: var(--card2); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 16px; min-width: 120px; }
+.wx__d { font-size: 12px; color: var(--ink-3); }
+.wx__t { font-size: 17px; font-weight: 600; margin-top: 2px; }
+.wx__m { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+
+/* ==========================================================================
+   P2-1 年度报告 / 浅色明信片 + P2-4 安装横幅
+   ========================================================================== */
+.hero-year { display: flex; align-items: baseline; gap: 16px; margin: 24px 0 16px; }
+.hero-year__y { font-size: 56px; line-height: 64px; font-weight: 800; letter-spacing: -1px; }
+.year-card { width: 100%; max-width: 600px; border-radius: 12px; border: 1px solid var(--line); display: block; margin-top: 16px; }
+.banner {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  background: var(--brand-soft); border: 1px solid var(--brand); border-radius: 12px;
+  padding: 12px 16px; margin-top: 16px;
+}
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .hero-year__y { font-size: 40px; line-height: 48px; } }

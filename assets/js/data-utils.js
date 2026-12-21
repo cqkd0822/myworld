@@ -137,6 +137,12 @@
   }
 
   /** 配速：分钟/公里 */
+  /** P2-5 估算航路：按航段距离分档系数（<800km ×1.08 / ≥800km ×1.12），四舍五入到 km。 */
+  function estFlightKm(km) {
+    if (km == null) return null;
+    return Math.round(km * (km < 800 ? 1.08 : 1.12));
+  }
+
   function paceMinPerKm(sec, km) {
     if (sec == null || !km) return null;
     const per = sec / 60 / km;
@@ -632,6 +638,7 @@
     formatDuration,
     formatSeconds,
     paceMinPerKm,
+    estFlightKm,
     parseDate,
     formatDateTime,
     buildFlights,

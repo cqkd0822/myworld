@@ -179,11 +179,18 @@
     if (!t) return false;
     if (t.paths) return true;
     try {
-      const res = await fetch(`/api/tracks/${encodeURIComponent(t.id)}/raw`);
-      if (!res.ok) return false;
-      const g = await res.json();
+      let g = null;
+      try {
+        const res = await fetch(`/api/tracks/${encodeURIComponent(t.id)}/raw`);
+        if (res.ok) g = await res.json();
+      } catch (_) { /* 离线走 pack */ }
+      if (!g && offlinePack && offlinePack.raw && offlinePack.raw[t.id]) {
+        g = { parts: offlinePack.raw[t.id], toleranceM: t.stats.toleranceM };
+      }
+      if (!g) return false;
       t._rawParts = g.parts; // 留给付下载：原始点编码是无损的，下载时按原精度重建
-      const segments = await M.raw.unpackParts(g.parts);
+      const segments = await M.raw.unpackParts(g.parts, { needTime: true });
+      t._segs = segments; // 分段配速用（含时间戳）
       const tol = g.toleranceM || 5;
       t.paths = M.geo.toMapPaths(M.geo.simplifySegments(segments, tol), 5);
       t.profile = M.geo
@@ -208,6 +215,7 @@
     cityQuery: '',
     chronQuery: '',
     chronCat: 'all',
+    distMode: 'line',
     // 「统计 | 列表 | 航迹图」三种视图。默认停在统计——打开一个 tab
     // 先看到成果，再往下翻明细。切到别的 tab 再回来，状态不会被打回原形。
     flightView: 'stats',
@@ -277,7 +285,8 @@
     const arrSup = arrBase && arrBase.dayOffset ? '<sup>+1</sup>' : '';
 
     const dur = f.blockMin ? U.formatDuration(f.blockMin) : '';
-    const km = f.distanceKm ? `${U.formatNumber(f.distanceKm)} km` : '';
+    const kmVal = state.distMode === 'est' ? U.estFlightKm(f.distanceKm) : f.distanceKm;
+    const km = kmVal ? `${U.formatNumber(kmVal)} km${state.distMode === 'est' ? '（估算）' : ''}` : '';
 
     const meta = [];
     if (dur) meta.push(dur);
@@ -804,9 +813,9 @@
   <section class="section">
     <div class="stat-grid">
       <div class="stat">
-        <div class="stat__label">累计飞行里程</div>
-        <div class="stat__value">${U.formatNumber(Math.round(overview.distanceSum))}<small>km</small></div>
-        <div class="stat__foot">按城市间直线距离估算，约绕地球 ${(overview.distanceSum / 40075).toFixed(1)} 圈</div>
+        <div class="stat__label">累计飞行里程${state.distMode === 'est' ? '（估算航路）' : ''}</div>
+        <div class="stat__value">${U.formatNumber(Math.round(state.distMode === 'est' ? flights.reduce((a, f) => a + (U.estFlightKm(f.distanceKm) || 0), 0) : overview.distanceSum))}<small>km</small></div>
+        <div class="stat__foot">${state.distMode === 'est' ? '直线×分档系数（<800km 1.08 / ≥800km 1.12），估算' : '按城市间直线距离估算，约绕地球 ' + (overview.distanceSum / 40075).toFixed(1) + ' 圈'}</div>
       </div>
       <div class="stat">
         <div class="stat__label">游历城市</div>
@@ -892,6 +901,16 @@
     </div>
   </section>
 
+  ${deferredInstall && !installDismissed ? `<div class="banner"><span>把 MyWorld 安装到主屏幕，离线也能开</span><span class="row"><button class="btn" data-install="1">安装</button><button class="btn btn--ghost" data-dismissinstall="1">✕</button></span></div>` : ''}
+  <section class="section">
+    <div class="section__head"><h2 class="section__title">年度报告</h2></div>
+    <div class="btnrow"><a class="btn" href="#/year/${new Date().getFullYear()}">查看 ${new Date().getFullYear()} 年度报告</a></div>
+  </section>
+  <section class="section">
+    <div class="section__head"><h2 class="section__title">离线 / 导出</h2></div>
+    <div class="btnrow"><button class="btn" data-pack="dl">下载离线包</button><button class="btn btn--ghost" data-pack="rm">清除</button><span class="t12 dim" id="packState">${offlinePack ? '已下载 · 断网可浏览' : '未下载'}</span></div>
+    <p class="footnote">离线包 = 5 个列表 + 全部轨迹原始点（约 1 MB，不含 GPX 文件），存 IndexedDB；断网时整站含地图可浏览。</p>
+  </section>
   <section class="section">
     <div class="section__head"><h2 class="section__title">导出数据</h2></div>
     <p class="export__hint">
@@ -935,7 +954,7 @@
       );
     }
 
-    const km = list.reduce((s, f) => s + (f.distanceKm || 0), 0);
+    const km = list.reduce((s, f) => s + (state.distMode === 'est' ? U.estFlightKm(f.distanceKm) || 0 : f.distanceKm || 0), 0);
     const fare = list.reduce((s, f) => s + (f.price || 0), 0);
 
     return `<div class="wrap">
@@ -944,6 +963,10 @@
   </div>
   <div class="controls">
     <div class="searchrow"><input class="search" type="search" id="q-flight" data-q="flightQuery" aria-label="搜索航班" placeholder="搜航班号 / 城市 / 机场 / 机型 / 日期" value="${esc(state.flightQuery)}"></div>
+    <div class="seg" role="group" aria-label="里程口径">
+      <button class="${state.distMode === 'line' ? 'on' : ''}" data-dist="line">直线距离</button>
+      <button class="${state.distMode === 'est' ? 'on' : ''}" data-dist="est">估算航路</button>
+    </div>
     <div class="chips">${chipButtons(
       [{ value: 'all', label: '全部年份' }, ...flightYears.map((y) => ({ value: String(y), label: `${y}` }))],
       state.flightYear,
@@ -1130,6 +1153,173 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* P2-4 全离线数据包（IndexedDB）+ PWA 安装                              */
+  /* ------------------------------------------------------------------ */
+
+  let offlinePack = null;
+  let deferredInstall = null;
+  let installDismissed = false;
+
+  function idb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('myworld-pack', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('pack');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function packGet() {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const q = db.transaction('pack', 'readonly').objectStore('pack').get('v1');
+      q.onsuccess = () => res(q.result || null);
+      q.onerror = () => rej(q.error);
+    });
+  }
+  async function packPut(v) {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const q = db.transaction('pack', 'readwrite').objectStore('pack').put(v, 'v1');
+      q.onsuccess = () => res();
+      q.onerror = () => rej(q.error);
+    });
+  }
+  async function packDel() {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const q = db.transaction('pack', 'readwrite').objectStore('pack').delete('v1');
+      q.onsuccess = () => res();
+      q.onerror = () => rej(q.error);
+    });
+  }
+  async function loadPack() {
+    try {
+      offlinePack = await packGet();
+    } catch (_) {
+      return false;
+    }
+    if (!offlinePack) return false;
+    M.flights = offlinePack.lists.flights;
+    M.rail = offlinePack.lists.rail;
+    M.railVoided = offlinePack.lists.voided;
+    M.tracks = offlinePack.lists.tracks;
+    M.chronicles = offlinePack.lists.chronicles || [];
+    return true;
+  }
+  async function downloadPack() {
+    const st = document.getElementById('packState');
+    if (st) st.textContent = '下载中…';
+    const [f, r, v, t, c] = await Promise.all([
+      fetch('/api/flights').then((x) => x.json()),
+      fetch('/api/rail').then((x) => x.json()),
+      fetch('/api/rail-voided').then((x) => x.json()),
+      fetch('/api/tracks').then((x) => x.json()),
+      fetch('/api/chronicles').then((x) => x.json()).catch(() => []),
+    ]);
+    const lists = { flights: f, rail: r, voided: v, tracks: t, chronicles: c };
+    const raw = {};
+    const queue = t.slice();
+    const worker = async () => {
+      while (queue.length) {
+        const tr = queue.shift();
+        try {
+          const g = await fetch(`/api/tracks/${encodeURIComponent(tr.id)}/raw`).then((x) => x.json());
+          raw[tr.id] = g.parts;
+        } catch (_) { /* 单条失败不阻断整包 */ }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    await packPut({ lists, raw, savedAt: Date.now() });
+    offlinePack = { lists, raw };
+    if (st) st.textContent = `已下载 · ${Object.keys(raw).length} 条轨迹 · 断网可浏览`;
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    render('keep');
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* P2-1 年度报告 + 浅色明信片分享卡                                     */
+  /* ------------------------------------------------------------------ */
+
+  function yearData(year) {
+    // 航班/铁路的 date 是 {year,month,day} 对象，轨迹是字符串；统一取年
+    const yOf = (d) => (d && d.year ? String(d.year) : String(d).slice(0, 4));
+    const fl = flights.filter((f) => yOf(f.date) === year);
+    const ra = rails.filter((r) => yOf(r.date) === year);
+    const tr = tracks.filter((t) => yOf(t.date) === year);
+    const routes = new Map();
+    for (const f of fl) {
+      const k = [f.fromCity, f.toCity].sort().join(' ⇄ ');
+      routes.set(k, (routes.get(k) || 0) + 1);
+    }
+    const top = [...routes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const longest = tr.slice().sort((a, b) => b.stats.distanceKm - a.stats.distanceKm)[0] || null;
+    return {
+      fl, ra, tr, top, longest,
+      flyKm: fl.reduce((a, f) => a + (f.distanceKm || 0), 0),
+      hikeKm: tr.reduce((a, t) => a + t.stats.distanceKm, 0),
+      asc: tr.reduce((a, t) => a + t.stats.ascentM, 0),
+      cities: new Set([...fl.map((f) => f.fromCity), ...fl.map((f) => f.toCity), ...ra.map((r) => r.fromCity), ...ra.map((r) => r.toCity), ...tr.map((t) => (t.region || '').split('·')[1] || '')].filter(Boolean)).size,
+    };
+  }
+
+  function viewYear(year) {
+    const d = yearData(year);
+    return `<div class="wrap">
+  <div class="hero-year"><span class="hero-year__y num">${esc(year)}</span><span class="mut">这一年，你在路上</span></div>
+  <div class="stat-grid">
+    <div class="stat"><div class="stat__label">段航班</div><div class="stat__value">${d.fl.length}</div></div>
+    <div class="stat"><div class="stat__label">段铁路</div><div class="stat__value">${d.ra.length}</div></div>
+    <div class="stat"><div class="stat__label">条轨迹</div><div class="stat__value">${d.tr.length}</div></div>
+    <div class="stat"><div class="stat__label">飞行 km（直线）</div><div class="stat__value">${U.formatNumber(Math.round(d.flyKm))}</div></div>
+    <div class="stat"><div class="stat__label">徒步 km</div><div class="stat__value">${U.formatNumber(Math.round(d.hikeKm))}</div></div>
+    <div class="stat"><div class="stat__label">爬升 m</div><div class="stat__value">${U.formatNumber(d.asc)}</div></div>
+  </div>
+  <div class="panel">
+    <h2 class="panel__title">最常飞航线</h2>
+    ${d.top.map(([k, n]) => `<div class="split"><span class="split__km" style="width:auto;flex:1">${esc(k)}</span><span class="split__pace num">${n} 次</span></div>`).join('') || '<div class="empty">本年无航班</div>'}
+    ${d.longest ? `<p class="footnote">最长轨迹：${esc(d.longest.name)} · ${d.longest.stats.distanceKm} km</p>` : ''}
+  </div>
+  <div class="panel">
+    <h2 class="panel__title">分享明信片（1200×630 · 浅色）</h2>
+    <canvas id="yearCard" width="1200" height="630" class="year-card"></canvas>
+    <div class="btnrow"><button class="btn" data-yearcard="${esc(year)}">下载 PNG</button><a class="btn btn--ghost" href="#/">返回概览</a></div>
+    <p class="footnote">客户端 canvas 绘制，不上传服务端；og:image 待自定义域名。</p>
+  </div>
+</div>`;
+  }
+
+  function drawYearCard(year) {
+    const c = document.getElementById('yearCard');
+    if (!c) return;
+    const d = yearData(year);
+    const g = c.getContext('2d');
+    g.fillStyle = '#f7f4ee'; g.fillRect(0, 0, 1200, 630);
+    g.strokeStyle = '#d8d2c6'; g.lineWidth = 2; g.strokeRect(24, 24, 1152, 582);
+    g.fillStyle = '#8a8375'; g.font = '400 26px -apple-system,PingFang SC,sans-serif';
+    g.fillText('MYWORLD · 年度行程明信片', 60, 80);
+    g.fillStyle = '#2a2620'; g.font = '800 130px -apple-system,PingFang SC,sans-serif';
+    g.fillText(year, 60, 230);
+    g.fillStyle = '#6b6455'; g.font = '400 32px -apple-system,PingFang SC,sans-serif';
+    g.fillText('这一年，你在路上', 60, 285);
+    const stats = [[String(d.fl.length), '段航班'], [String(d.ra.length), '段铁路'], [String(d.tr.length), '条轨迹'], [U.formatNumber(Math.round(d.flyKm)), '飞行 km']];
+    stats.forEach((s2, i) => {
+      const x = 60 + i * 280;
+      g.fillStyle = '#efe9df'; g.fillRect(x, 330, 250, 140);
+      g.fillStyle = '#1b6ff0'; g.font = '700 52px -apple-system,PingFang SC,sans-serif'; g.fillText(s2[0], x + 22, 400);
+      g.fillStyle = '#8a8375'; g.font = '400 24px -apple-system,PingFang SC,sans-serif'; g.fillText(s2[1], x + 22, 442);
+    });
+    g.fillStyle = '#6b6455'; g.font = '400 24px -apple-system,PingFang SC,sans-serif';
+    g.fillText(d.top.map(([k, n]) => `${k} ${n}次`).join('  ·  ') || '本年无航班', 60, 540);
+    g.strokeStyle = '#b42318'; g.lineWidth = 3; g.beginPath(); g.arc(1080, 110, 62, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#b42318'; g.font = '700 26px -apple-system,PingFang SC,sans-serif'; g.textAlign = 'center';
+    g.fillText('POST', 1080, 102); g.fillText('CARD', 1080, 132); g.textAlign = 'left';
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 视图：大事记（PRD 04）                                              */
   /* ------------------------------------------------------------------ */
 
@@ -1274,6 +1464,73 @@
   let mapRef = null;
   let lastMapKey = null;
 
+  /** 按累计距离每 1 km 切段：配速（移动时间/距离）、爬升。末段不足 1 km 标 partial。 */
+  function computeSplits(t) {
+    const segs = t._segs;
+    if (!segs || !segs.length) return [];
+    const REST = 10 * 60 * 1000;
+    const buckets = [];
+    let dist = 0;
+    let last = null;
+    for (const seg of segs) {
+      for (const p of seg) {
+        if (last) {
+          const d = M.geo.haversine(last, p) / 1000; // haversine 返回米，切段用 km
+          const dt = p.time && last.time ? Date.parse(p.time) - Date.parse(last.time) : 0;
+          const moving = dt >= 0 && dt <= REST;
+          const de = (p.ele || 0) - (last.ele || 0);
+          let remain = d;
+          let from = dist;
+          while (remain > 1e-9 && d > 0) {
+            const bi = Math.floor(from);
+            const take = Math.min(remain, bi + 1 - from);
+            const b = buckets[bi] || (buckets[bi] = { km: bi + 1, dist: 0, sec: 0, asc: 0 });
+            b.dist += take;
+            if (moving) b.sec += (dt / 1000) * (take / d); // dt 为毫秒
+            if (de > 0) b.asc += de * (take / d);
+            from += take;
+            remain -= take;
+          }
+          dist += d;
+        }
+        last = p;
+      }
+      last = null; // 段间不连线
+    }
+    return buckets
+      .filter((b) => b.dist > 0.05)
+      .map((b) => ({
+        km: b.km,
+        partial: b.dist < 0.95,
+        dist: b.dist,
+        pace: b.sec > 0 ? b.sec / 60 / b.dist : null,
+        asc: Math.round(b.asc),
+      }));
+  }
+
+  function splitsPanel(t) {
+    const sp = t._splits || (t._splits = computeSplits(t));
+    if (!sp.length) return '';
+    const maxPace = Math.max(...sp.map((x) => x.pace || 0), 1);
+    const rows = sp
+      .map((x) => {
+        const w = Math.round(((x.pace || 0) / maxPace) * 100);
+        const paceTxt = x.pace ? U.paceMinPerKm(x.pace * 60, 1) : '—';
+        return `<div class="split">
+      <span class="split__km num">${x.km}${x.partial ? '*' : ''}</span>
+      <span class="split__bar"><i style="width:${w}%"></i></span>
+      <span class="split__pace num">${paceTxt}<small>/km</small></span>
+      <span class="split__asc num">+${x.asc} m</span>
+    </div>`;
+      })
+      .join('');
+    return `<div class="panel">
+    <h2 class="panel__title">分段配速（每 1 km）</h2>
+    ${rows}
+    <p class="footnote">* 不足 1 km 的末段。配速用段内移动时间（剔除 >10 分钟休息）；条越长越慢。</p>
+  </div>`;
+  }
+
   function viewTrackDetail(id) {
     const t = tracks.find((x) => x.id === id);
     if (!t) return '<div class="wrap"><div class="empty">找不到这条轨迹</div></div>';
@@ -1344,9 +1601,25 @@
       : ''
   }
 
+  ${splitsPanel(t)}
+
   <div class="panel">
     <h2 class="panel__title">海拔剖面</h2>
-    ${M.map.svgProfile(t.profile, { color: t.color })}
+    <div class="profile-wrap" id="profileWrap">
+      ${M.map.svgProfile(t.profile, { color: t.color })}
+      <div class="profile-cursor" id="profCursor" hidden></div>
+      <div class="profile-readout num" id="profReadout" hidden></div>
+    </div>
+    <p class="footnote">hover / 触摸拖动剖面或地图：光标与地图 marker 双向同步。</p>
+  </div>
+
+  <div class="panel" id="wxPanel" hidden>
+    <div class="foldhead" data-wxfold="1">
+      <h2 class="panel__title" style="margin:0">当日天气 <span class="t12 dim">Open-Meteo ERA5</span></h2>
+      <span class="t12 dim" id="wxArrow">展开 ▾</span>
+    </div>
+    <div class="wx" id="wxBody" hidden></div>
+    <p class="footnote">数据：Open-Meteo Historical Archive（非商业免费）；本地缓存 30 天。</p>
   </div>
 
   ${
@@ -1412,6 +1685,8 @@
 
     // 游历城市明细：概览的下钻页。tab 仍算 home（底栏高亮不变），
     // 但顶栏要显示返回、且不挂首页那张地图。
+    const ym = hash.match(/^#\/year\/(\d{4})$/);
+    if (ym) return { tab: 'home', sub: 'year', year: ym[1] };
     if (/^#\/cities\/?$/.test(hash)) return { tab: 'home', sub: 'cities' };
 
     // #/flights/map 这种深链：既是可收藏的入口，也让自动化截图能直达航迹图
@@ -1525,6 +1800,7 @@
     if (route.detail && route.tab === 'chronicles') html = viewChronicleDetail(route.chronicleId);
     else if (route.detail) html = viewTrackDetail(route.trackId);
     else if (route.sub === 'cities') html = viewCities();
+    else if (route.sub === 'year') html = viewYear(route.year);
     else if (route.tab === 'flights') html = viewFlights();
     else if (route.tab === 'rail') html = viewRail();
     else if (route.tab === 'tracks') html = viewTracks();
@@ -1536,6 +1812,8 @@
     const pageTitle =
       route.sub === 'cities'
         ? '游历城市'
+        : route.sub === 'year'
+          ? `${route.year} 年度报告`
         : route.tab === 'chronicles' && route.detail
           ? (chronicles.find((x) => x.id === route.chronicleId) || {}).title || '大事记'
           : { home: M.site.title, flights: '航班记录', rail: '铁路行程', tracks: '徒步足迹', chronicles: '大事记' }[
@@ -1572,6 +1850,8 @@
         mountMaps();
       }
       if (afterSwap) afterSwap();
+      if (route.detail) ensureWeather(tracks.find((x) => x.id === route.trackId));
+      if (route.sub === 'year') drawYearCard(route.year);
     };
     lastMapKey = mapKey;
     if (canVT) {
@@ -1738,6 +2018,27 @@
       return;
     }
 
+    const pk = e.target.closest('[data-pack]');
+    if (pk) {
+      if (pk.dataset.pack === 'dl') downloadPack().catch(() => { const s2 = document.getElementById('packState'); if (s2) s2.textContent = '下载失败'; });
+      else packDel().then(() => { offlinePack = null; const s2 = document.getElementById('packState'); if (s2) s2.textContent = '未下载'; });
+      return;
+    }
+    if (e.target.closest('[data-install]') && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; render('keep'); return; }
+    if (e.target.closest('[data-dismissinstall]')) { installDismissed = true; render('keep'); return; }
+    const yc = e.target.closest('[data-yearcard]');
+    if (yc) {
+      const c = document.getElementById('yearCard');
+      const a = document.createElement('a');
+      a.download = `myworld-${yc.dataset.yearcard}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      return;
+    }
+
+    const dist = e.target.closest('[data-dist]');
+    if (dist) { state.distMode = dist.dataset.dist; render('keep'); return; }
+
     const chip = e.target.closest('[data-chip]');
     if (chip) {
       state[chip.dataset.chip] = chip.dataset.value;
@@ -1843,6 +2144,90 @@
     });
   }
 
+  // P2-3 历史天气：Open-Meteo ERA5，localStorage 缓存 30 天，失败静默隐藏
+  const WX_ICON = { 0: '☀️', 1: '🌤', 2: '⛅', 3: '☁️', 45: '🌫', 48: '🌫', 51: '🌦', 53: '🌦', 55: '🌦', 61: '🌧', 63: '🌧', 65: '🌧', 71: '🌨', 73: '🌨', 75: '🌨', 80: '🌦', 81: '🌦', 82: '🌦', 95: '⛈', 96: '⛈', 99: '⛈' };
+  function bjDate(iso) { return new Date(Date.parse(iso) + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+  async function ensureWeather(t) {
+    const panel = document.getElementById('wxPanel');
+    const body = document.getElementById('wxBody');
+    if (!t || !panel || !body || !t.startTime) return;
+    const lat = t.center.lat.toFixed(3);
+    const lng = t.center.lng.toFixed(3);
+    const d0 = bjDate(t.startTime);
+    const d1 = bjDate(t.endTime || t.startTime);
+    const key = `wx:${lat}:${lng}:${d0}:${d1}`;
+    let data = null;
+    try {
+      const hit = JSON.parse(localStorage.getItem(key) || 'null');
+      if (hit && Date.now() - hit.at < 30 * 86400 * 1000) data = hit.d;
+    } catch (_) { /* 缓存坏了就重拉 */ }
+    if (!data) {
+      try {
+        const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${d0}&end_date=${d1}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode&timezone=Asia%2FShanghai`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        data = await res.json();
+        try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: data })); } catch (_) { /* 配额满忽略 */ }
+      } catch (_) { return; }
+    }
+    const dd = data && data.daily;
+    if (!dd || !dd.time || !dd.time.length) return;
+    body.innerHTML = dd.time
+      .map((d, i) => `<div class="wx__day">
+        <div class="wx__d">${d.slice(5)}</div>
+        <div class="wx__t num">${Math.round(dd.temperature_2m_max[i])}° / ${Math.round(dd.temperature_2m_min[i])}°</div>
+        <div class="wx__m">${WX_ICON[dd.weathercode[i]] || '🌡'} · 降水 ${dd.precipitation_sum[i] == null ? '—' : dd.precipitation_sum[i]} mm</div>
+      </div>`)
+      .join('');
+    panel.hidden = false;
+  }
+  document.addEventListener('click', (e) => {
+    const fh = e.target.closest('[data-wxfold]');
+    if (!fh) return;
+    const body = document.getElementById('wxBody');
+    const open = !body.hidden;
+    body.hidden = open;
+    document.getElementById('wxArrow').textContent = open ? '展开 ▾' : '收起 ▴';
+  });
+
+  // P2-2：剖面↔地图双向光标（rAF 节流，避免每 mousemove 重绘）
+  let cursorRaf = null;
+  function setProfileCursor(frac) {
+    const route = currentRoute();
+    if (!route.detail) return;
+    const t = tracks.find((x) => x.id === route.trackId);
+    const cur = document.getElementById('profCursor');
+    const ro = document.getElementById('profReadout');
+    if (!t || !cur || !ro || !t.profile || !t.profile.length) return;
+    frac = Math.max(0, Math.min(1, frac));
+    const maxKm = t.profile[t.profile.length - 1][0] || 1;
+    const km = frac * maxKm;
+    let ele = t.profile[0][1];
+    for (let i = 1; i < t.profile.length; i++) {
+      if (t.profile[i][0] >= km) {
+        const [k0, e0] = t.profile[i - 1];
+        const [k1, e1] = t.profile[i];
+        ele = k1 === k0 ? e1 : e0 + (e1 - e0) * ((km - k0) / (k1 - k0));
+        break;
+      }
+      ele = t.profile[i][1];
+    }
+    cur.hidden = false;
+    ro.hidden = false;
+    cur.style.left = frac * 100 + '%';
+    ro.style.left = frac * 100 + '%';
+    ro.textContent = km.toFixed(1) + ' km · ' + Math.round(ele) + ' m';
+    if (mapRef && mapRef.setCursor) mapRef.setCursor(frac);
+  }
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && (e.target.closest('#profileWrap') || e.target.closest('#mapHost'));
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const frac = (e.clientX - r.left) / r.width;
+    if (cursorRaf) cancelAnimationFrame(cursorRaf);
+    cursorRaf = requestAnimationFrame(() => setProfileCursor(frac));
+  });
+
   window.addEventListener('hashchange', render);
 
   // F10：断网/上线切换提示（与 F2 横幅复用）
@@ -1898,7 +2283,8 @@
     const el = document.getElementById('boot');
     if (el) el.innerHTML = skel(3);
     try {
-      await loadRemote();
+      const ok = await loadRemote();
+      if (!ok) await loadPack();
       initDatas();
       render();
       if (el && el.parentNode) el.remove();

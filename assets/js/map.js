@@ -206,8 +206,12 @@
    * 返回 { fallback: Promise, destroy() }。地图加载失败不抛异常——
    * 底层的离线轮廓已经画好了，失败只是少一层底图。
    */
+  let cursorLayer = null;
+  let cursorPath = null;
+
   function renderTrack(track, container) {
     destroy();
+    cursorPath = (track.paths && track.paths[0]) || null;
 
     // 第一帧先把离线轮廓画上去
     container.innerHTML = `<div class="map-offline" style="position:absolute;inset:0">${svgPreview(
@@ -343,8 +347,21 @@
         if (off) off.remove();
         overlay.remove();
 
+        // 剖面↔地图联动光标：单点 MultiMarker，setCursor 按折线索引分数移动
+        cursorLayer = new TMap.MultiMarker({
+          map,
+          styles: {
+            cursor: new TMap.MarkerStyle({
+              width: 14, height: 14, anchor: { x: 7, y: 7 },
+              src: dotDataUri('#f5b04d'),
+            }),
+          },
+          geometries: [],
+        });
         current = {
           destroy() {
+            cursorLayer = null;
+            cursorPath = null;
             if (map && map.destroy) map.destroy();
           },
         };
@@ -359,7 +376,19 @@
         return null;
       });
 
-    return { fallback };
+    return {
+      fallback,
+      setCursor(frac) {
+        fallback.then((map) => {
+          if (!map || !cursorLayer || !cursorPath || !cursorPath.length) return;
+          const i = Math.min(cursorPath.length - 1, Math.max(0, Math.round(frac * (cursorPath.length - 1))));
+          const pt = cursorPath[i];
+          cursorLayer.setGeometries([
+            { id: 'cursor', styleId: 'cursor', position: new TMap.LatLng(pt[0], pt[1]) },
+          ]);
+        });
+      },
+    };
   }
 
   M.map = { renderTrack, svgPreview, svgProfile, destroy, loadApi };
