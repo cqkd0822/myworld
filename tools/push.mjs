@@ -75,10 +75,12 @@ async function api(method, path, body) {
   return res.json();
 }
 
-function lsRemote() {
+async function lsRemote() {
   const r = git(['-C', ROOT, 'ls-remote', 'origin', `refs/heads/${branch}`], { check: false });
-  if (!r.ok) die(`ls-remote 失败：${r.err.trim()}`);
-  return r.out.trim().split('\t')[0] || '';
+  if (r.ok) return r.out.trim().split('\t')[0] || '';
+  // github.com 的 git 通道被掐时，读远端改走 REST（api.github.com 出口策略不同）。
+  const ref = await api('GET', `git/ref/heads/${branch}`);
+  return ref.object.sha;
 }
 
 // ---------- 提交元数据（用 cat-file 原始解析，保证 SHA 可复现） ----------
@@ -140,6 +142,8 @@ function readAt(sha, path, mode) {
   if (mode === '120000') die(`暂不支持符号链接：${path}`);
   const buf = spawnSync('git', ['-C', ROOT, 'show', `${sha}:${path}`], {
     cwd: SAFE_CWD, encoding: 'buffer', timeout: 60_000,
+    // D1 快照等大 blob 超过 spawnSync 默认 1 MB maxBuffer，会被截断成 null
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (buf.status !== 0) die(`读 ${sha}:${path} 失败`);
   return buf.stdout;
@@ -182,7 +186,7 @@ async function replicateCommit(meta, parentTree) {
 
 // ---------- 主流程 ----------
 const localSha = git(['-C', ROOT, 'rev-parse', branch]).out.trim();
-const remoteSha = lsRemote();
+const remoteSha = await lsRemote();
 if (remoteSha === localSha) {
   log(`✓ ${branch} 已是最新（${localSha.slice(0, 8)}），无需推送`);
   process.exit(0);
@@ -195,8 +199,8 @@ if (anc.status !== 0) die(`不是快进（远端 ${remoteSha.slice(0, 8)} 不是
 
 if (!forceApi) {
   log(`→ 尝试常规 git push origin ${branch} …`);
-  const push = git(['-C', ROOT, 'push', 'origin', branch], { check: false });
-  if (push.ok && lsRemote() === localSha) {
+  const push = git(['-C', ROOT, 'push', 'origin', branch], { check: false, timeout: 25_000 });
+  if (push.ok && (await lsRemote()) === localSha) {
     log(`✓ git push 成功，远端 ${branch} = ${localSha.slice(0, 8)}`);
     process.exit(0);
   }
@@ -219,6 +223,6 @@ for (const c of commits) {
   parentTree = r.tree;
 }
 await api('PATCH', `git/refs/heads/${branch}`, { sha: localSha, force: false });
-const finalSha = lsRemote();
+const finalSha = await lsRemote();
 if (finalSha !== localSha) die(`校验失败：远端 ${finalSha.slice(0, 8)} ≠ 本地 ${localSha.slice(0, 8)}`);
 log(`✓ API 通道推送成功：远端 ${branch} = ${localSha.slice(0, 8)}（${commits.length} 个提交，SHA 逐位一致）`);
