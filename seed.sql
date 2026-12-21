@@ -209,3 +209,4 @@ INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('T17
 INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G220','萍乡北站','杭州东站','2026-12-20','改签为 G1302');
 INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('C2252','天津站','北京南站','2026-12-06','退票');
 INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G1656','武夷山北站','杭州南站','2026-11-29','退票');
+INSERT INTO flights VALUES (106,'2026-12-21','长龙航空','GJ8965','杭州萧山T3','深圳宝安T3','空客321-251(NX)','B326S','14:15','16:45','16:58','经济舱(J)','19J',550,13,'');
