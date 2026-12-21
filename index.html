@@ -9,7 +9,7 @@
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="个人行程记录：航班、铁路与徒步轨迹。数据全部为静态文件，无后端、无追踪。"
+      content="个人行程记录：航班、铁路与徒步轨迹。数据存于 Cloudflare D1，无追踪。"
     />
 
     <title>MyWorld · 行程记录</title>
@@ -25,6 +25,7 @@
     <!-- F5：概览城市地图几乎每会话都用，提前握手省 DNS+TLS -->
     <link rel="preconnect" href="https://map.qq.com" crossorigin />
     <link rel="dns-prefetch" href="https://map.qq.com" />
+    <link rel="canonical" href="https://myworld.tw2d9fp8ht.workers.dev/" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <!-- iOS 不认 SVG 图标，之前加到主屏幕是空白；换成 180 PNG -->
     <link rel="apple-touch-icon" href="assets/img/icon-180.png" />
@@ -33,10 +34,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MyWorld" />
 
-    <link rel="stylesheet" href="assets/css/style.css?v=50a95284" />
+    <link rel="stylesheet" href="assets/css/style.css?v=d8a8cf9f" />
   </head>
 
   <body>
+    <a class="skip-link" href="#view">跳到内容</a>
     <header class="topbar">
       <div class="topbar__inner">
         <button class="topbar__back" id="back" type="button" aria-label="返回" style="display: none">
@@ -71,13 +73,13 @@
       这样做是为了让 index.html 直接用 file:// 双击打开也能跑——
       ES module 在 file:// 下会被 CORS 拦掉，那样本地预览就没法用了。
     -->
-    <script defer src="assets/data/site.js?v=50a95284"></script>
-    <script defer src="assets/data/airports.js?v=50a95284"></script>
-    <script defer src="assets/js/data-utils.js?v=50a95284"></script>
-    <script defer src="assets/js/geo.js?v=50a95284"></script>
-    <script defer src="assets/js/raw.js?v=50a95284"></script>
-    <script defer src="assets/js/map.js?v=50a95284"></script>
+    <script defer src="assets/data/site.js?v=d8a8cf9f"></script>
+    <script defer src="assets/data/airports.js?v=d8a8cf9f"></script>
+    <script defer src="assets/js/data-utils.js?v=d8a8cf9f"></script>
+    <script defer src="assets/js/geo.js?v=d8a8cf9f"></script>
+    <script defer src="assets/js/raw.js?v=d8a8cf9f"></script>
+    <script defer src="assets/js/map.js?v=d8a8cf9f"></script>
     <!-- stats.js / routemap.js 改按需注入（app.js ensureMod），首屏省 18.4 KB gz -->
-    <script defer src="assets/js/app.js?v=50a95284"></script>
+    <script defer src="assets/js/app.js?v=d8a8cf9f"></script>
   </body>
 </html>

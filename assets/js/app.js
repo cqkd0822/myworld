@@ -80,6 +80,8 @@
     return m ? m[1] : '';
   })();
   const modLoading = {};
+  const modFailed = {};
+
   function ensureMod(name) {
     if (window.MYWORLD && window.MYWORLD[name]) return Promise.resolve();
     if (!modLoading[name]) {
@@ -163,7 +165,8 @@
         }
       });
     }
-    el.className = msg[0];
+    el.className = 'netbar ' + msg[0];
+    el.setAttribute('role', dataState === 'failed' ? 'alert' : 'status');
     el.innerHTML = `<span>${msg[1]}</span><button class="netbar__btn" type="button" data-retry>${msg[2]}</button>`;
   }
 
@@ -468,7 +471,7 @@
     return options
       .map(
         (o) =>
-          `<button class="chip${o.value === active ? ' is-active' : ''}" data-chip="${key}" data-value="${esc(
+          `<button class="chip${o.value === active ? ' is-active' : ''}" aria-pressed="${o.value === active}" data-chip="${key}" data-value="${esc(
             o.value,
           )}">${esc(o.label)}</button>`,
       )
@@ -710,7 +713,7 @@
       })
       .join('');
 
-    return `<div class="controls">
+    return `<div class="wrap"><div class="controls">
     <div class="searchrow"><input class="search" type="search" id="q-city" data-q="cityQuery" aria-label="搜索城市或省份" placeholder="搜城市 / 省份" value="${esc(state.cityQuery)}"></div>
   </div>
 
@@ -726,9 +729,9 @@
     <span class="section__hint">${q ? `共 ${all.length} 座` : `${provCount} 个省级区划`}</span>
   </div>
 
-  <div class="card citylist">${list || '<div class="empty">没有匹配的城市</div>'}</div>
+  <div class="card citylist">${list || '<div class="empty">没有匹配的城市 <button class="btn btn--ghost" data-clearfilters>清除筛选</button></div>'}</div>
 
-  <p class="citynote">飞行、铁路按<strong>每段的到达城市</strong>计（换乘经停也算一次到访）；足迹按轨迹所在城市计。三源合并后按次数降序，城市前的灰字是所属省级行政区。</p>`;
+  <p class="citynote">飞行、铁路按<strong>每段的到达城市</strong>计（换乘经停也算一次到访）；足迹按轨迹所在城市计。三源合并后按次数降序，城市前的灰字是所属省级行政区。</p></div>`;
   }
 
   function viewHome() {
@@ -983,7 +986,7 @@
     <span class="section__hint">${U.formatNumber(Math.round(km))} km · ¥${U.formatNumber(fare)}</span>
   </div>
 
-  ${list.length ? grouped(list, flightCard, (f) => f.date) : '<div class="empty">这个筛选条件下没有记录</div>'}
+  ${list.length ? grouped(list, flightCard, (f) => f.date) : '<div class="empty">这个筛选条件下没有记录 <button class="btn btn--ghost" data-clearfilters>清除筛选</button></div>'}
 </div>`;
   }
 
@@ -1042,11 +1045,11 @@
           (t) => t.date,
           merged ? '次出行' : '段',
         )
-      : '<div class="empty">这个筛选条件下没有记录</div>'
+      : '<div class="empty">这个筛选条件下没有记录 <button class="btn btn--ghost" data-clearfilters>清除筛选</button></div>'
   }
 
   <div class="fold" id="voided">
-    <button class="fold__btn" data-fold>
+    <button class="fold__btn" data-fold aria-expanded="false">
       <span>退票与改签原票</span>
       <span class="fold__count">${voided.length} 条未成行</span>
       <span class="fold__chev">${icon.chevron}</span>
@@ -1147,7 +1150,7 @@
   ${
     tlist.length
       ? grouped(tlist, trackCard, (t) => ({ year: t.date ? String(t.date).slice(0, 4) : '未知' }), '条')
-      : '<div class="empty">这个筛选条件下没有记录</div>'
+      : '<div class="empty">这个筛选条件下没有记录 <button class="btn btn--ghost" data-clearfilters>清除筛选</button></div>'
   }
 </div>`;
   }
@@ -1402,7 +1405,7 @@
   </div>
   ${list.length
     ? grouped(list, card, (c) => ({ year: String(c.occurredAt).slice(0, 4) }), '条')
-    : '<div class="empty">这个筛选条件下没有记录</div>'}
+    : '<div class="empty">这个筛选条件下没有记录 <button class="btn btn--ghost" data-clearfilters>清除筛选</button></div>'}
 </div>`;
   }
 
@@ -1753,8 +1756,15 @@
     if (route.detail) {
       const t0 = tracks.find((x) => x.id === route.trackId);
       if (t0 && !t0.paths) {
+        if (t0._geoFailed) {
+          view.innerHTML = `<div class="wrap"><div class="panel"><h2 class="panel__title">轨迹加载失败</h2><p class="footnote">网络不可用或接口出错，原始点没拉下来。</p><div class="btnrow"><button class="btn" data-retrygeo="${esc(t0.id)}">重试</button><a class="btn btn--ghost" href="#/tracks">返回列表</a></div></div></div>`;
+          return;
+        }
         view.innerHTML = skel(2);
-        ensureGeometry(t0).then(() => render('keep'));
+        ensureGeometry(t0).then((ok) => {
+          if (!ok) t0._geoFailed = true;
+          render('keep');
+        });
         return;
       }
     }
@@ -1776,8 +1786,14 @@
                 ? 'routemap'
                 : null;
       if (need && !(window.MYWORLD && window.MYWORLD[need])) {
+        if (modFailed[need]) {
+          view.innerHTML = `<div class="wrap"><div class="panel"><h2 class="panel__title">模块加载失败</h2><p class="footnote">${esc(need)}.js 没拉下来（可能断网）。</p><div class="btnrow"><button class="btn" data-retrymod="${esc(need)}">重试</button></div></div></div>`;
+          return;
+        }
         view.innerHTML = skel(2);
-        ensureMod(need).then(() => render('keep'));
+        ensureMod(need)
+          .then(() => render('keep'))
+          .catch(() => { modFailed[need] = true; render('keep'); });
         return;
       }
     }
@@ -1849,6 +1865,7 @@
       } else {
         mountMaps();
       }
+      if (reason !== 'keep') { view.setAttribute('tabindex', '-1'); view.focus({ preventScroll: true }); }
       if (afterSwap) afterSwap();
       if (route.detail) ensureWeather(tracks.find((x) => x.id === route.trackId));
       if (route.sub === 'year') drawYearCard(route.year);
@@ -1976,7 +1993,7 @@
     }
     // needTime=true：导出要带时间戳；地图渲染那条路不需要时间，
     // 保持无时间解码以省掉上万次 Date 构造
-    const segments = await M.raw.unpackParts(t._rawParts, { needTime: true });
+    const segments = t._segs || (await M.raw.unpackParts(t._rawParts, { needTime: true }));
     const blob = new Blob([M.geo.writeGpx(t.name, segments)], {
       type: 'application/gpx+xml;charset=utf-8',
     });
@@ -2046,9 +2063,22 @@
       return;
     }
 
+    const rg = e.target.closest('[data-retrygeo]');
+    if (rg) { const t0 = tracks.find((x) => x.id === rg.dataset.retrygeo); if (t0) t0._geoFailed = false; render(); return; }
+    const rm = e.target.closest('[data-retrymod]');
+    if (rm) { delete modFailed[rm.dataset.retrymod]; delete modLoading[rm.dataset.retrymod]; render(); return; }
+    const cf = e.target.closest('[data-clearfilters]');
+    if (cf) {
+      state.flightQuery = state.railQuery = state.trackQuery = state.cityQuery = state.chronQuery = '';
+      state.flightYear = state.railYear = 'all'; state.trackKind = 'all'; state.chronCat = 'all'; state.flightAirline = 'all';
+      render('keep'); return;
+    }
+
     const fold = e.target.closest('[data-fold]');
     if (fold) {
-      fold.closest('.fold').classList.toggle('is-open');
+      const f = fold.closest('.fold');
+      f.classList.toggle('is-open');
+      fold.setAttribute('aria-expanded', String(f.classList.contains('is-open')));
       return;
     }
 
@@ -2219,6 +2249,12 @@
     ro.textContent = km.toFixed(1) + ' km · ' + Math.round(ele) + ' m';
     if (mapRef && mapRef.setCursor) mapRef.setCursor(frac);
   }
+  document.addEventListener('pointerleave', (e) => {
+    if (e.target.closest && (e.target.closest('#profileWrap') || e.target.closest('#mapHost'))) {
+      const c = document.getElementById('profCursor'); const r = document.getElementById('profReadout');
+      if (c) c.hidden = true; if (r) r.hidden = true;
+    }
+  }, true);
   document.addEventListener('pointermove', (e) => {
     const el = e.target.closest && (e.target.closest('#profileWrap') || e.target.closest('#mapHost'));
     if (!el) return;

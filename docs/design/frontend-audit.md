@@ -247,3 +247,13 @@ R1 落地时清过一遍，但**后加的统计页/大事记/城市明细/分段
 1. 剖面↔地图光标请直接用 `pointermove` + `touch-action: pan-y`（C3），否则手机主场景零收益。
 2. `computeSplits` 结果缓存到 `t._splits`（B3），SWR 静默刷新会反复触发详情 render。
 3. 新增 `.split__bar` 的 `--card2` 是未定义 token（E4），落 CSS 时请定义或改 `--bg`；分段面板字号/圆角请走字阶与家族（12px/6px 已合规，保持）。
+
+## 5. 落地状态（2026-12）
+
+Quick win Q1–Q10 已全部落地并验收：netbar 基类+role、cities 补 wrap（无横向溢出）、
+coarse pointer 搜索 16px、manifest orientation any、几何/模块失败态+重试（灭死循环）、
+--ink-3 提亮 #8792ab + 统计灰收编 token + reduced-motion 关平滑滚动、compact --ctl-h 77px、
+description 订正 + robots/sitemap/canonical、字阶/圆角/E2 清扫、chip aria-pressed + fold
+aria-expanded + 空态清除按钮。另修 A6（admin 链接/样式版本）、A7（下载复用 _segs）、
+C3（pointerleave 隐藏光标 + touch-action）、D3（换页焦点）、D5（skip-link）。
+中期 M1–M8 与需决策项待后续排期。
