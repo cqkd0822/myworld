@@ -186,3 +186,26 @@ INSERT INTO flights VALUES (102,'2026-11-28','海南航空','HU7477','北京首�
 -- 线上 D1 对应 migrations/007_flights_2026-12-tianjin.sql。
 INSERT INTO flights VALUES (103,'2026-12-04','天津航空','GS7852','杭州萧山T3','天津滨海T2','空客320-271(N)','B32DA','21:15','23:25','22:48','经济舱(B)','57B',339,-37,'');
 INSERT INTO flights VALUES (104,'2026-12-06','天津航空','GS7851','天津滨海T2','杭州萧山T3','空客321-231(SL)','B8389','18:00','20:00','20:33','经济舱(A)','52H',589,33,'');
+
+-- 2026-12-21 同步：补录线上已有但仓库缺失的 rail 54-60 与 rail_voided 4 条；
+-- 新增 2026-12 行程：CA1715 / G27 / G823 / G1369 / G1302（改签自G220）与 4 条未成行。
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (54,'2026-10-23','K515','杭州南站','萍乡站','10车13号下铺','软卧 ¥315，20:35→次日06:35','20:35','06:35+1');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (55,'2026-10-25','G1422','宜春站','杭州东站','02车02D号','改签自G1372（原 10-18）；二等座 ¥371（9.3折），19:25→22:56','19:25','22:56');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (56,'2026-10-30','G7305','杭州东站','黄山北站','08车 04D号','二等座 ¥120，18:37→20:22','18:37','20:22');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (57,'2026-10-31','G1510','黄山北站','杭州东站','06车 08D号','二等座 ¥122，16:20→17:55；改签自D5580（同日 18:13 开）','16:20','17:55');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (58,'2026-11-10','G7318','杭州东','上海','06车 16D号','二等座 ¥106，15:46→17:19','15:46','17:19');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (59,'2026-11-12','G14','上海虹桥','南京南','05车 09D号','二等座 ¥170（8.8折），11:00→12:02','11:00','12:02');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (60,'2026-11-15','G39','南京南','杭州东','09车 05B号','二等座 ¥127（9.1折），11:23→12:33；改签自 G1223（同日 16:22 开）','11:23','12:33');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G1372','宜春站','杭州东站','2026-10-18','改签为 G1422（2026-10-25）；原二等座 05车 10F号 ¥363（9.1折）');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('K807','杭州南站','萍乡站','2026-10-30','退票；原硬卧 09车 22号上铺 ¥194');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('D5580','黄山北站','杭州东站','2026-10-31','改签为 G1510（同日提前班次）；原二等座 02车 01D号 ¥102.5（9.2折）');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G1223','南京南站','杭州东站','2026-11-15','改签为 G39（同日提前班次）；原二等座 08车 08F号 ¥141');
+INSERT INTO flights VALUES (105,'2026-12-13','中国国航','CA1715','杭州萧山T4','北京首都T2','波音737-89L(WL)','B1957','14:00','16:30','15:58','经济舱(K)','24C',720,-32,'');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (63,'2026-12-15','G27','北京南站','济南西站','09车09D号','二等座 ¥211（7.9 折）','17:04','18:27');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (64,'2026-12-18','G823','济南西站','杭州东站','08车09C号','二等座 ¥455（8.5 折）','14:46','18:33');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (65,'2026-12-19','G1369','杭州东站','萍乡北站','04车01D号','二等座 ¥390（9.1 折）','13:47','17:40');
+INSERT INTO rail (id,date,train,from_station,to_station,seat,note,dep_time,arr_time) VALUES (66,'2026-12-20','G1302','萍乡北站','杭州东站','03车12C号','改签自G220（原10车12C）；二等座 ¥390（9.1 折）','16:44','20:47');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('T1794','杭州东站','汉口站','2026-12-31','退票');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G220','萍乡北站','杭州东站','2026-12-20','改签为 G1302');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('C2252','天津站','北京南站','2026-12-06','退票');
+INSERT INTO rail_voided (train,from_station,to_station,date,reason) VALUES ('G1656','武夷山北站','杭州南站','2026-11-29','退票');
