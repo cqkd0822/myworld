@@ -256,4 +256,8 @@ coarse pointer 搜索 16px、manifest orientation any、几何/模块失败态+�
 description 订正 + robots/sitemap/canonical、字阶/圆角/E2 清扫、chip aria-pressed + fold
 aria-expanded + 空态清除按钮。另修 A6（admin 链接/样式版本）、A7（下载复用 _segs）、
 C3（pointerleave 隐藏光标 + touch-action）、D3（换页焦点）、D5（skip-link）。
-中期 M1–M8 与需决策项待后续排期。
+中期已落地：M1（geo/raw/map 懒加载 + MOD_DEPS 依赖链，首屏不再白付 16.7 KB gz，
+列表页实测不加载三者、详情按需加载）、M4（SW 缓存代际随 bump-cache 版本整体清理 +
+导航 2.5s 超时回落外壳）、M6（筛选 sessionStorage 持久化，刷新保留）、M8（非 IME
+搜索 120ms debounce）。M3 已随 P2 落地。剩余 M2（app.js 拆模块）、M5（焦点/skip 已部分）、
+M7（统计页 token 化）与需决策项待排期。

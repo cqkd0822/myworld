@@ -31,6 +31,12 @@ const hash = createHash('sha256');
 for (const f of files) hash.update(readFileSync(f));
 const v = hash.digest('hex').slice(0, 8);
 
+// M4：SW 缓存代际随内容版本走——activate 时旧代缓存整体删除，不再只增不减
+const swp = join(ROOT, 'sw.js');
+const swBefore = readFileSync(swp, 'utf8');
+const swAfter = swBefore.replace(/const CACHE = 'myworld-v[0-9a-zA-Z]+';/, `const CACHE = 'myworld-v${v}';`);
+if (swAfter !== swBefore) writeFileSync(swp, swAfter);
+
 const idx = join(ROOT, 'index.html');
 const before = readFileSync(idx, 'utf8');
 const after = before.replace(/\?v=[0-9a-zA-Z]+/g, `?v=${v}`);

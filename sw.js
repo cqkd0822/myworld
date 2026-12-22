@@ -10,7 +10,7 @@
  *   老策略是 network-first，回访用户每次都要干等 4 个请求落地才首渲。
  * - 跨域一律不碰：腾讯地图瓦片有自己的缓存策略。
  */
-const CACHE = 'myworld-v2';
+const CACHE = 'myworld-v08c1e94f';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html'])));
@@ -76,8 +76,9 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (req.mode === 'navigate') {
+    // M4：导航 2.5s 超时回落缓存外壳——掐网时不让用户干等
     e.respondWith(
-      fetch(req)
+      fetch(req, { signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('index.html', copy));

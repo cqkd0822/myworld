@@ -34,7 +34,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MyWorld" />
 
-    <link rel="stylesheet" href="assets/css/style.css?v=d8a8cf9f" />
+    <link rel="stylesheet" href="assets/css/style.css?v=08c1e94f" />
   </head>
 
   <body>
@@ -73,13 +73,10 @@
       这样做是为了让 index.html 直接用 file:// 双击打开也能跑——
       ES module 在 file:// 下会被 CORS 拦掉，那样本地预览就没法用了。
     -->
-    <script defer src="assets/data/site.js?v=d8a8cf9f"></script>
-    <script defer src="assets/data/airports.js?v=d8a8cf9f"></script>
-    <script defer src="assets/js/data-utils.js?v=d8a8cf9f"></script>
-    <script defer src="assets/js/geo.js?v=d8a8cf9f"></script>
-    <script defer src="assets/js/raw.js?v=d8a8cf9f"></script>
-    <script defer src="assets/js/map.js?v=d8a8cf9f"></script>
-    <!-- stats.js / routemap.js 改按需注入（app.js ensureMod），首屏省 18.4 KB gz -->
-    <script defer src="assets/js/app.js?v=d8a8cf9f"></script>
+    <script defer src="assets/data/site.js?v=08c1e94f"></script>
+    <script defer src="assets/data/airports.js?v=08c1e94f"></script>
+    <script defer src="assets/js/data-utils.js?v=08c1e94f"></script>
+    <!-- geo/raw/map/stats/routemap 全部按需注入（app.js ensureMod，M1），首屏只留 site/airports/data-utils/app -->
+    <script defer src="assets/js/app.js?v=08c1e94f"></script>
   </body>
 </html>

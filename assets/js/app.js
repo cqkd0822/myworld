@@ -82,16 +82,22 @@
   const modLoading = {};
   const modFailed = {};
 
+  // M1：模块依赖链。routemap 依赖 map；轨迹详情依赖 geo+raw+map（在 render 里显式确保）。
+  const MOD_DEPS = { routemap: ['map'] };
+
   function ensureMod(name) {
     if (window.MYWORLD && window.MYWORLD[name]) return Promise.resolve();
     if (!modLoading[name]) {
-      modLoading[name] = new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = `assets/js/${name}.js${assetV ? `?v=${assetV}` : ''}`;
-        s.onload = () => res();
-        s.onerror = () => rej(new Error(`${name}.js 加载失败`));
-        document.head.appendChild(s);
-      });
+      modLoading[name] = (async () => {
+        for (const d of MOD_DEPS[name] || []) await ensureMod(d);
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = `assets/js/${name}.js${assetV ? `?v=${assetV}` : ''}`;
+          s.onload = () => res();
+          s.onerror = () => rej(new Error(`${name}.js 加载失败`));
+          document.head.appendChild(s);
+        });
+      })();
     }
     return modLoading[name];
   }
@@ -1752,6 +1758,22 @@
             : null;
     const sameMapKeep = reason === 'keep' && mapKey !== null && mapKey === lastMapKey;
 
+    // M1：geo/raw/map 改懒加载——详情页先确保三者到位再画剖面/地图
+    if (route.detail) {
+      if (modFailed.detail) {
+        view.innerHTML = `<div class="wrap"><div class="panel"><h2 class="panel__title">模块加载失败</h2><p class="footnote">geo/raw/map.js 没拉下来（可能断网）。</p><div class="btnrow"><button class="btn" data-retrymod="detail">重试</button></div></div></div>`;
+        return;
+      }
+      const missing = ['geo', 'raw', 'map'].filter((n) => !(window.MYWORLD && window.MYWORLD[n]));
+      if (missing.length) {
+        view.innerHTML = skel(2);
+        Promise.all(missing.map(ensureMod))
+          .then(() => render('keep'))
+          .catch(() => { modFailed.detail = true; render('keep'); });
+        return;
+      }
+    }
+
     // 详情页先确保几何到位，否则地图/剖面/补给点列表画不出来
     if (route.detail) {
       const t0 = tracks.find((x) => x.id === route.trackId);
@@ -1910,6 +1932,7 @@
     back.style.display = route.detail || route.sub ? 'flex' : 'none';
 
     if (reason !== 'keep') window.scrollTo({ top: 0, behavior: 'auto' });
+    else saveFilters();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2066,7 +2089,13 @@
     const rg = e.target.closest('[data-retrygeo]');
     if (rg) { const t0 = tracks.find((x) => x.id === rg.dataset.retrygeo); if (t0) t0._geoFailed = false; render(); return; }
     const rm = e.target.closest('[data-retrymod]');
-    if (rm) { delete modFailed[rm.dataset.retrymod]; delete modLoading[rm.dataset.retrymod]; render(); return; }
+    if (rm) {
+      const n = rm.dataset.retrymod;
+      delete modFailed[n];
+      if (n === 'detail') ['geo', 'raw', 'map'].forEach((x) => delete modLoading[x]);
+      else delete modLoading[n];
+      render(); return;
+    }
     const cf = e.target.closest('[data-clearfilters]');
     if (cf) {
       state.flightQuery = state.railQuery = state.trackQuery = state.cityQuery = state.chronQuery = '';
@@ -2121,6 +2150,7 @@
   // （表现为"输入中文出现拼音乱码"）。所以组字中只记录、不上屏，
   // 等 compositionend（候选词确认上屏）后再过滤一次。
   let imComposing = false;
+  let searchTimer = null;
 
   /** 把输入框的当前值应用进筛选状态，并归还焦点与光标。 */
   function applySearchQuery(inp) {
@@ -2152,7 +2182,9 @@
     if (!inp) return;
     // isComposing 覆盖标准实现，imComposing 兜底老 WebView
     if (imComposing || e.isComposing) return;
-    applySearchQuery(inp);
+    // M8：非 IME 路径 120ms debounce，连打只重建少量次；compositionend 立即触发
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => applySearchQuery(inp), 120);
   });
 
   // R5 紧凑密度：持久化到 localStorage，html[data-density] 驱动 CSS
@@ -2315,10 +2347,28 @@
     });
   }
 
+  // M6：筛选状态 sessionStorage 持久化，刷新/回退不丢
+  const FILTER_KEY = 'myworld.filters';
+  const FILTER_FIELDS = ['flightQuery', 'railQuery', 'trackQuery', 'cityQuery', 'chronQuery', 'flightYear', 'railYear', 'trackKind', 'chronCat', 'flightAirline', 'distMode'];
+  function saveFilters() {
+    try {
+      const o = {};
+      for (const k of FILTER_FIELDS) o[k] = state[k];
+      sessionStorage.setItem(FILTER_KEY, JSON.stringify(o));
+    } catch (_) { /* 隐私模式忽略 */ }
+  }
+  function restoreFilters() {
+    try {
+      const o = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
+      if (o) for (const k of FILTER_FIELDS) if (o[k] != null) state[k] = o[k];
+    } catch (_) { /* 坏了忽略 */ }
+  }
+
   async function boot() {
     const el = document.getElementById('boot');
     if (el) el.innerHTML = skel(3);
     try {
+      restoreFilters();
       const ok = await loadRemote();
       if (!ok) await loadPack();
       initDatas();
