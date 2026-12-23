@@ -3018,6 +3018,8 @@ body.map-expanded {
    ========================================================================== */
 @media (min-width: 1000px) {
   .wrap--stats { max-width: 1040px; }
-  .st-page { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-  .st-page > .st-kpis, .st-page > .st-empty { grid-column: 1 / -1; }
+  /* 高度自适应瀑布流：columns 按各块自身高度填充，避免 grid 行对齐留下空腔 */
+  .st-page { display: block; column-count: 2; column-gap: 16px; }
+  .st-page > * { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 16px; }
+  .st-page > .st-kpis, .st-page > .st-empty { column-span: all; }
 }
