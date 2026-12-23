@@ -3012,3 +3012,12 @@ body.map-expanded {
   background: var(--brand); color: #06101f; padding: 8px 16px; border-radius: 0 0 8px 0;
 }
 .skip-link:focus { left: 0; }
+
+/* ==========================================================================
+   决策：统计页桌面档跟进 R4（≥1000px 双列 1040，与列表页一致）
+   ========================================================================== */
+@media (min-width: 1000px) {
+  .wrap--stats { max-width: 1040px; }
+  .st-page { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .st-page > .st-kpis, .st-page > .st-empty { grid-column: 1 / -1; }
+}

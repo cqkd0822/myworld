@@ -265,3 +265,13 @@ tabindex + 方向键导航、地图宿主 role=img + aria-label 摘要）已落�
 已知既有 quirk：深链 #/flights/stats 下 currentRoute 会用 hash 后缀覆盖 state，
 导致 vtoggle 点击/方向键切不回列表（普通 #/flights 正常）；归入 M6 深链治理。
 M2（app.js 拆模块 ≤800/文件）为结构重构，留单独一轮带全路由回归再做。需决策项待拍板。
+
+## 6. M2 与四项决策落地（2026-12）
+
+M2 完成：app.js 拆为 core.js(≤800) + views-home/tables/extra/detail + app.js(编排)，
+零构建 script 顺序范式；core 暴露 window.MYWORLD.app（数据 getter/helper/mounts/离线/导出），
+views 每次调用解构 A 取最新数据；13 路由回归零报错。
+决策 H3：run_worker_first + ?r=<route> query 由 Worker 注入 per-route OG/canonical（实测生效）。
+决策 G1：icon-maskable.svg（全出血+80% 安全区）入 manifest purpose=maskable。
+决策 边界：SW=静态+外壳+/api 短缓存（代际清理）；IndexedDB 离线包=显式全量长期离线；互不互写（sw.js/core.js 注释）。
+决策 桌面：统计页 ≥1000px 双列 1040 跟进 R4（实测 grid 两列）。

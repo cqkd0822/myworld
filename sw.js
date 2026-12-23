@@ -10,7 +10,9 @@
  *   老策略是 network-first，回访用户每次都要干等 4 个请求落地才首渲。
  * - 跨域一律不碰：腾讯地图瓦片有自己的缓存策略。
  */
-const CACHE = 'myworld-v08c1e94f';
+// 职责边界（决策）：SW 只管「静态资源 + 导航外壳 + /api SWR 短缓存」，代际随部署清理；
+// 全量长期离线由 IndexedDB 离线包（core.js pack*）承担，用户显式下载/清除，二者不互写。
+const CACHE = 'myworld-vfda36c5c';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html'])));

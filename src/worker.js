@@ -200,13 +200,40 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // H3：per-route OG。hash 路由爬虫不可见，用 ?r=<route> query 由 Worker 注入 meta。
+    if ((path === '/' || path === '/index.html') && url.searchParams.has('r')) {
+      const r = url.searchParams.get('r') || '/';
+      const OG = {
+        '/': ['MyWorld · 行程记录', '个人行程记录：航班、铁路与徒步轨迹。'],
+        '/flights': ['航班记录 · MyWorld', '2015–2026 年航班记录与航迹图。'],
+        '/rail': ['铁路行程 · MyWorld', '铁路行程、换乘归并与线路图。'],
+        '/tracks': ['徒步足迹 · MyWorld', '徒步 / 越野轨迹与海拔剖面。'],
+        '/chronicles': ['大事记 · MyWorld', '人生与旅行的关键节点时间线。'],
+        '/cities': ['游历城市 · MyWorld', '航班 + 铁路 + 徒步三源合并的城市到访明细。'],
+      };
+      const m = r.match(/^\/year\/(\d{4})$/);
+      const pair = m ? [`${m[1]} 年度报告 · MyWorld`, `${m[1]} 年行程年度汇总与分享明信片。`] : (OG[r] || OG['/']);
+      const asset = await env.ASSETS.fetch(request);
+      let html = await asset.text();
+      html = html
+        .replace(/<title>[^<]*<\/title>/, `<title>${pair[0]}</title>`)
+        .replace(/property="og:title" content="[^"]*"/, `property="og:title" content="${pair[0]}"`)
+        .replace(/property="og:description" content="[^"]*"/, `property="og:description" content="${pair[1]}"`)
+        .replace(/name="description" content="[^"]*"/, `name="description" content="${pair[1]}"`)
+        .replace(/rel="canonical" href="[^"]*"/, `rel="canonical" href="${url.origin}/?r=${encodeURIComponent(r)}"`);
+      const h = new Headers(asset.headers);
+      h.delete('etag'); h.delete('content-length');
+      h.set('cache-control', 'public, max-age=300');
+      return new Response(html, { status: 200, headers: h });
+    }
+
     const json = (data, ttl = 300, status = 200) =>
       new Response(JSON.stringify(data), {
         status,
         headers: { ...JSON_HEADERS, 'cache-control': `public, max-age=${ttl}` },
       });
 
-    if (path === '/' || path === '') {
+    if (path === '/api') {
       return new Response(
         '<!doctype html><meta charset="utf-8"><title>MyWorld API</title>' +
           '<body style="font-family:-apple-system,PingFang SC,sans-serif;background:#0c1220;color:#eef2f9;padding:40px">' +
@@ -334,7 +361,8 @@ export default {
       const gm = path.match(/^\/api\/tracks\/([^/]+)\/raw$/);
       if (gm) return trackRaw(decodeURIComponent(gm[1]), request, env);
 
-      return new Response('not found', { status: 404 });
+      // run_worker_first 后静态资源由 Worker 转交 Assets（含 index.html）
+      return env.ASSETS.fetch(request);
     } catch (err) {
       return json({ ok: false, error: String((err && err.message) || err) }, 0, 500);
     }
