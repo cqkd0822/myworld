@@ -390,21 +390,21 @@
     const tv = e.target.closest('[data-tview]');
     if (tv) {
       const [kind, mode] = tv.dataset.tview.split(':');
-      if (kind === 'flights') state.flightView = mode;
-      else if (kind === 'rail') state.railView = mode;
-      else state.trackView = mode;
+      if (kind === 'flights') A.state.flightView = mode;
+      else if (kind === 'rail') A.state.railView = mode;
+      else A.state.trackView = mode;
       render(); // 子视图切换 = 换页，回顶部
       return;
     }
 
     const pk = e.target.closest('[data-pack]');
     if (pk) {
-      if (pk.dataset.pack === 'dl') downloadPack().catch(() => { const s2 = document.getElementById('packState'); if (s2) s2.textContent = '下载失败'; });
-      else packDel().then(() => { offlinePack = null; const s2 = document.getElementById('packState'); if (s2) s2.textContent = '未下载'; });
+      if (pk.dataset.pack === 'dl') A.downloadPack().catch(() => { const s2 = document.getElementById('packState'); if (s2) s2.textContent = '下载失败'; });
+      else A.packDel().then(() => { A.offlinePack = null; const s2 = document.getElementById('packState'); if (s2) s2.textContent = '未下载'; });
       return;
     }
-    if (e.target.closest('[data-install]') && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; render('keep'); return; }
-    if (e.target.closest('[data-dismissinstall]')) { installDismissed = true; render('keep'); return; }
+    if (e.target.closest('[data-install]') && A.deferredInstall) { A.deferredInstall.prompt(); A.deferredInstall = null; render('keep'); return; }
+    if (e.target.closest('[data-dismissinstall]')) { A.installDismissed = true; render('keep'); return; }
     const yc = e.target.closest('[data-yearcard]');
     if (yc) {
       const c = document.getElementById('yearCard');
@@ -416,11 +416,11 @@
     }
 
     const dist = e.target.closest('[data-dist]');
-    if (dist) { state.distMode = dist.dataset.dist; render('keep'); return; }
+    if (dist) { A.state.distMode = dist.dataset.dist; render('keep'); return; }
 
     const chip = e.target.closest('[data-chip]');
     if (chip) {
-      state[chip.dataset.chip] = chip.dataset.value;
+      A.state[chip.dataset.chip] = chip.dataset.value;
       render('keep'); // 筛选是「同一页收窄结果」，保留滚动
       return;
     }
@@ -430,15 +430,15 @@
     const rm = e.target.closest('[data-retrymod]');
     if (rm) {
       const n = rm.dataset.retrymod;
-      delete modFailed[n];
-      if (n === 'detail') ['geo', 'raw', 'map'].forEach((x) => delete modLoading[x]);
-      else delete modLoading[n];
+      delete A.modFailed[n];
+      if (n === 'detail') ['geo', 'raw', 'map'].forEach((x) => delete A.modLoading[x]);
+      else delete A.modLoading[n];
       render(); return;
     }
     const cf = e.target.closest('[data-clearfilters]');
     if (cf) {
-      state.flightQuery = state.railQuery = state.trackQuery = state.cityQuery = state.chronQuery = '';
-      state.flightYear = state.railYear = 'all'; state.trackKind = 'all'; state.chronCat = 'all'; state.flightAirline = 'all';
+      A.state.flightQuery = A.state.railQuery = A.state.trackQuery = A.state.cityQuery = A.state.chronQuery = '';
+      A.state.flightYear = A.state.railYear = 'all'; A.state.trackKind = 'all'; A.state.chronCat = 'all'; A.state.flightAirline = 'all';
       render('keep'); return;
     }
 
@@ -494,7 +494,7 @@
   /** 把输入框的当前值应用进筛选状态，并归还焦点与光标。 */
   function applySearchQuery(inp) {
     const caret = inp.selectionStart;
-    state[inp.dataset.q] = inp.value;
+    A.state[inp.dataset.q] = inp.value;
     // 搜索保留滚动位置；光标恢复必须等 swap 完成（VT 路径下 DOM 是异步换的）
     render('keep', () => {
       const again = document.getElementById(inp.id);
