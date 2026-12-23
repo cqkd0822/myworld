@@ -260,4 +260,8 @@ C3（pointerleave 隐藏光标 + touch-action）、D3（换页焦点）、D5（s
 列表页实测不加载三者、详情按需加载）、M4（SW 缓存代际随 bump-cache 版本整体清理 +
 导航 2.5s 超时回落外壳）、M6（筛选 sessionStorage 持久化，刷新保留）、M8（非 IME
 搜索 120ms debounce）。M3 已随 P2 落地。剩余 M2（app.js 拆模块）、M5（焦点/skip 已部分）、
-M7（统计页 token 化）与需决策项待排期。
+M7（统计页语义色板 --st-* 收编 + off-grid padding 上刻度）、M5（vtoggle roving
+tabindex + 方向键导航、地图宿主 role=img + aria-label 摘要）已落地验收。
+已知既有 quirk：深链 #/flights/stats 下 currentRoute 会用 hash 后缀覆盖 state，
+导致 vtoggle 点击/方向键切不回列表（普通 #/flights 正常）；归入 M6 深链治理。
+M2（app.js 拆模块 ≤800/文件）为结构重构，留单独一轮带全路由回归再做。需决策项待拍板。

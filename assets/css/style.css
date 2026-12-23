@@ -12,6 +12,13 @@
   --bg: #0c1220;
   --card: #151d31;
   --card2: #101828;
+  /* M7：统计页语义色板（收编硬编码，勿再散落 hex） */
+  --st-ok: #3ddc97;
+  --st-info: #38bdf8;
+  --st-purple: #c084fc;
+  --st-amber: #ffd166;
+  --st-paper: #f2f6fd;
+  --st-line: #d5dcea;
   --line: #242e47;
   --line-soft: #1b2438;
 
@@ -865,7 +872,7 @@ a {
    单段卡仍走上面的 .rail，两种卡片的圆角/底色/内边距保持一致。 */
 .rail--trip {
   display: block;
-  padding: 12px 14px 11px;
+  padding: 12px 16px 12px;
 }
 
 .trip__head {
@@ -1772,7 +1779,7 @@ a {
   background: linear-gradient(180deg, #1a2338 0%, #151d31 100%);
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 16px;
-  padding: 12px 14px 11px;
+  padding: 12px 16px 12px;
 }
 
 .st-kpi__label {
@@ -1784,7 +1791,7 @@ a {
 .st-kpi__num {
   font-size: 24px;
   font-weight: 700;
-  color: #f2f6fd;
+  color: var(--st-paper);
   line-height: 1.25;
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
@@ -1824,7 +1831,7 @@ a {
 .st-pill {
   font-style: normal;
   font-size: 11px;
-  color: #3ddc97;
+  color: var(--st-ok);
   background: rgba(61, 220, 151, 0.12);
   border-radius: 999px;
   padding: 2px 7px;
@@ -1834,7 +1841,7 @@ a {
 .st-duo__big {
   font-size: 17px;
   font-weight: 650;
-  color: #f2f6fd;
+  color: var(--st-paper);
   margin-top: 8px;
   line-height: 1.3;
   overflow: hidden;
@@ -1862,14 +1869,14 @@ a {
   background: #151d31;
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 16px;
-  padding: 11px 12px;
+  padding: 12px 12px;
   min-width: 0;
 }
 
 .st-inline b {
   display: block;
   font-size: 20px;
-  color: #f2f6fd;
+  color: var(--st-paper);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1892,7 +1899,7 @@ a {
 }
 
 .st-inline--tight > div {
-  padding: 11px 12px;
+  padding: 12px 12px;
 }
 
 /* ---- 分区 ---- */
@@ -1900,7 +1907,7 @@ a {
   background: #151d31;
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 16px;
-  padding: 14px 14px 8px;
+  padding: 16px 16px 8px;
   margin-bottom: 10px;
 }
 
@@ -1959,9 +1966,9 @@ a {
   min-width: 38px;
 }
 
-.st-rank__top--1 { color: #3ddc97; }
-.st-rank__top--2 { color: #38bdf8; }
-.st-rank__top--3 { color: #c084fc; }
+.st-rank__top--1 { color: var(--st-ok); }
+.st-rank__top--2 { color: var(--st-info); }
+.st-rank__top--3 { color: var(--st-purple); }
 
 .st-rank__idx {
   font-style: normal;
@@ -1982,7 +1989,7 @@ a {
   flex: 1;
   min-width: 0;
   font-size: 13px;
-  color: #d5dcea;
+  color: var(--st-line);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2006,7 +2013,7 @@ a {
 .st-rank__bar {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(61, 220, 151, 0.55), #3ddc97);
+  background: linear-gradient(90deg, rgba(61, 220, 151, 0.55), var(--st-ok));
 }
 
 /* ---- 厂商徽章行 ---- */
@@ -2020,7 +2027,7 @@ a {
   flex: 1;
   background: rgba(255, 255, 255, 0.04);
   border-radius: 12px;
-  padding: 9px 6px;
+  padding: 8px 8px;
   text-align: center;
 }
 
@@ -2047,7 +2054,7 @@ a {
 
 .st-maker b {
   font-size: 15px;
-  color: #f2f6fd;
+  color: var(--st-paper);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2074,7 +2081,7 @@ a {
   height: 7px;
   border-radius: 50%;
   background: #0c1220;
-  border: 1.8px solid #3ddc97;
+  border: 1.8px solid var(--st-ok);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -2116,13 +2123,13 @@ a {
 }
 
 .st-hours__bar {
-  background: linear-gradient(180deg, #3ddc97, rgba(61, 220, 151, 0.35));
+  background: linear-gradient(180deg, var(--st-ok), rgba(61, 220, 151, 0.35));
   border-radius: 2px;
   min-height: 2px;
 }
 
 .st-hours__bar.is-peak {
-  background: linear-gradient(180deg, #ffd166, #f4a63a);
+  background: linear-gradient(180deg, var(--st-amber), #f4a63a);
 }
 
 .st-hours__h {
@@ -2133,7 +2140,7 @@ a {
 }
 
 .st-hours__h.is-peak {
-  color: #ffd166;
+  color: var(--st-amber);
   font-weight: 700;
 }
 
@@ -2152,7 +2159,7 @@ a {
 .st-share__name {
   width: 42px;
   font-size: 13px;
-  color: #d5dcea;
+  color: var(--st-line);
   flex: none;
 }
 
@@ -2235,7 +2242,7 @@ a {
   margin-left: 3px;
   font-size: 17px;
   font-weight: 700;
-  color: #3ddc97;
+  color: var(--st-ok);
   font-variant-numeric: tabular-nums;
 }
 

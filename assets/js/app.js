@@ -498,7 +498,7 @@
           (v) =>
             `<button class="vtoggle__btn${active === v ? ' is-active' : ''}" role="tab" aria-selected="${
               active === v
-            }" data-tview="${kind}:${v}">${label[v]}</button>`,
+            }" tabindex="${active === v ? 0 : -1}" data-tview="${kind}:${v}">${label[v]}</button>`,
         )
         .join('')}
     </div>`;
@@ -574,6 +574,8 @@
     const host = document.getElementById('cityMapHost');
     if (!host) return;
     M.routemap.renderCityMap(host, overview.citiesAll);
+    host.setAttribute('role', 'img');
+    host.setAttribute('aria-label', `游历城市分布图，共 ${overview.citiesAll.length} 座城市`);
     addMapExpandBtn(host);
   }
 
@@ -1672,6 +1674,8 @@
     const host = document.getElementById('mapHost');
     if (!t || !host) return;
     mapRef = M.map.renderTrack(t, host);
+    host.setAttribute('role', 'img');
+    host.setAttribute('aria-label', `轨迹地图：${t.name}，${t.stats.distanceKm} 公里`);
     addMapExpandBtn(host);
   }
 
@@ -2287,6 +2291,19 @@
       if (c) c.hidden = true; if (r) r.hidden = true;
     }
   }, true);
+  // M5：vtoggle 方向键导航（roving tabindex）
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const btn = e.target.closest && e.target.closest('.vtoggle__btn');
+    if (!btn) return;
+    const sibs = Array.from(btn.parentElement.querySelectorAll('.vtoggle__btn'));
+    const i = sibs.indexOf(btn);
+    const nxt = sibs[(i + (e.key === 'ArrowRight' ? 1 : sibs.length - 1)) % sibs.length];
+    nxt.focus();
+    nxt.click();
+    e.preventDefault();
+  });
+
   document.addEventListener('pointermove', (e) => {
     const el = e.target.closest && (e.target.closest('#profileWrap') || e.target.closest('#mapHost'));
     if (!el) return;
